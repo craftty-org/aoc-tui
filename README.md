@@ -2,7 +2,7 @@
 
 A terminal UI for [Advent of Code](https://adventofcode.com).
 
-![img](./assets/out.png)
+![img](./assets/landing.png)
 
 
 Browse years/days, view the puzzle text with basic HTML styling, download your personal input, edit a solution in your `$EDITOR`, run it, and submit answers — all from one TUI.
@@ -138,6 +138,17 @@ Templates for each language already do this.
 ![out](./assets/out.png) 
 
 ![lang](./assets/lang.png)
+
+## Problem Statements
+
+### Problem screen
+
+![problem](./assets/problem.png)
+
+![inputs](./assets/inputs.png)
+
+![outputs](./assets/output.png)
+
 
 ## Credits
 

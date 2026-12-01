@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Ask a question
     url: https://github.com/craftty-org/aoc-tui/discussions/new?category=q-a
-    about: The place for questions, support, and hardware setup help
+    about: The place for questions and support
