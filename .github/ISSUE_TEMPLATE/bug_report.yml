@@ -1,0 +1,91 @@
+name: 🐛 Bug Report
+description: Report a bug, crash, or incorrect behavior in aoc-tui
+title: "bug: <short description of the issue>"
+labels:
+  - bug
+
+body:
+  - type: checkboxes
+    attributes:
+      label: Is there an existing issue for this?
+      description: |
+        🚨 PLEASE! Make sure to check if this issue is a duplicate. 🚨
+        
+        Try searching with multiple similar keywords, and check the closed issues too.
+      options:
+        - label: I have searched the existing issues
+          required: true
+  - type: textarea
+    attributes:
+      label: Current Behavior
+      description: Write what you are experiencing currently.
+      placeholder: |
+        When I run `aoc-tui`, the terminal UI freezes after 2 minutes...
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected Behavior
+      description: Write what you expected to happen.
+      placeholder: |
+        The Advent of Code problems should show up...
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to Reproduce
+      description: Steps to reproduce the issue. Please be as detailed as possible.
+      placeholder: |
+        1. Open terminal emulator 
+        2. Run `aoc-tui`
+        3. Wait for about 2 minutes
+        4. The UI locks up and ignores keybindings 
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Terminal Output (Image preferred)
+      description: |
+        Take an image of the current frozen screen and paste it here.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating System & Terminal
+      description: What OS and Terminal Emulator are you using?
+      placeholder: Arch Linux / Foot, Windows / Windows Terminal, macOS / iTerm2
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: aoc-tui version 
+      description: Run `aoc-tui --version.
+      placeholder: (e.g.) aoc-tui 0.5.0
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Installation Source
+      description: How did you install aoc-tui?
+      multiple: true
+      options:
+        - "crates.io (cargo install)"
+        - "git install (cargo install --git)"
+        - "Built from source (git clone)"
+        - "Arch User Repository (AUR - yay/paru)"
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Additional Information
+      description: 
+    validations:
+      required: false
+  - type: checkboxes
+    attributes:
+      label: Self Grab
+      description: |
+        If you are a developer and want to fix this issue yourself, check this box. PRs are highly appreciated!
+      options:
+        - label: I'm ready to work on this issue!
+          required: false
