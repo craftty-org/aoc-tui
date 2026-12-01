@@ -45,8 +45,9 @@ pub enum Prompt {
 pub enum Mode {
     Normal,
     Prompt { kind: Prompt, buf: String },
-    Popup(String),
+    Popup { text: String, scroll: usize },
     Lang(usize),
+    Calendar,
 }
 
 pub struct View {
@@ -99,13 +100,49 @@ pub fn days_in(year: i32) -> u32 {
     }
 }
 
-/// "It opens on December 1 at midnight, in 31 days."
 pub fn opens_text(year: i32) -> String {
     let Some(t) = Local.with_ymd_and_hms(year, 12, 1, 0, 0, 0).earliest() else {
         return "It opens on December 1 at midnight.".into();
     };
     let days = (t - Local::now()).num_days().max(0);
     format!("It opens on December 1 at midnight, in {days} days.")
+}
+
+fn help_text() -> String {
+    r#"aoc-tui – Keybindings
+
+NAVIGATION
+  ↑ / k          Move up
+  ↓ / j          Move down
+  ← / h / Tab    Switch pane (Years ↔ Days)
+  → / l          Switch pane
+  Enter          Open selected day
+  [ / ]          Previous / next day
+  q / Esc        Back / Quit
+
+TABS (day view)
+  p / i / o      Puzzle / Input / Output
+  Tab / ← →      Cycle tabs
+
+ACTIONS
+  e              Edit solution in $EDITOR
+  r              Run solution
+  1 / 2          Submit part 1 / part 2
+  y              Copy current tab to clipboard
+  Y              Share message (always available)
+  R              Refresh puzzle + stars
+  L              Language picker
+  S              Set session cookie
+  c              Advent calendar
+  ?              This help
+
+POPUP
+  y              Copy text
+  e              Open in $EDITOR
+  j / k          Scroll
+  q / Esc        Close
+"#
+    .to_string()
 }
 
 pub struct App {
@@ -126,6 +163,7 @@ pub struct App {
     pub running: bool,
     pub quit: bool,
     pub page: usize,
+    pub cal_scroll: usize,
 }
 
 impl App {
@@ -136,7 +174,6 @@ impl App {
         let years: Vec<i32> = (2015..=now.0).rev().collect();
         let in_season = now.1 == 12;
         let mut year_state = ListState::default();
-        // Land on the newest year that has actually started.
         year_state.select(Some(if in_season {
             0
         } else {
@@ -175,6 +212,7 @@ impl App {
             running: false,
             quit: false,
             page: 10,
+            cal_scroll: 0,
         };
         app.ensure_stars();
         app
@@ -197,7 +235,6 @@ impl App {
         y < cy || (y == cy && cm == 12 && d <= cd)
     }
 
-    // ── background work ──
     fn ensure_stars(&mut self) {
         let y = self.year();
         self.fetch_stars(y);
@@ -301,7 +338,10 @@ impl App {
             Msg::Submit(y, d, r) => match r {
                 Ok(text) => {
                     let ok = text.contains("the right answer") && !text.contains("not the right");
-                    self.mode = Mode::Popup(text);
+                    self.mode = Mode::Popup {
+                        text,
+                        scroll: 0,
+                    };
                     if ok {
                         self.stars_req.remove(&y);
                         self.fetch_stars(y);
@@ -313,7 +353,6 @@ impl App {
         }
     }
 
-    // ── navigation ──
     fn open_day(&mut self, y: i32, d: u32) {
         if !self.started(y) {
             self.status = format!(
@@ -384,8 +423,55 @@ impl App {
             self.quit = true;
             return;
         }
-        if matches!(self.mode, Mode::Popup(_)) {
-            self.mode = Mode::Normal;
+        if let Mode::Popup { text, scroll } = &mut self.mode {
+            match k.code {
+                KeyCode::Esc | KeyCode::Char('q') => self.mode = Mode::Normal,
+                KeyCode::Char('y') => {
+                    let t = text.clone();
+                    self.status = match clipboard::copy_to_clipboard(&t) {
+                        Ok(how) => format!("Copied to clipboard ({how})"),
+                        Err(e) => format!("Couldn't copy: {e}"),
+                    };
+                }
+                KeyCode::Char('e') => {
+                    let dir = self.cfg.root.join("tmp");
+                    let _ = fs::create_dir_all(&dir);
+                    let p = dir.join("aoc-share.txt");
+                    if fs::write(&p, text.as_bytes()).is_ok() {
+                        self.edit = Some(p);
+                    } else {
+                        self.status = "Couldn't write to temp file".into();
+                    }
+                    self.mode = Mode::Normal;
+                }
+                KeyCode::Down | KeyCode::Char('j') => *scroll = scroll.saturating_add(1),
+                KeyCode::Up | KeyCode::Char('k') => *scroll = scroll.saturating_sub(1),
+                KeyCode::PageDown | KeyCode::Char(' ') => *scroll = scroll.saturating_add(self.page),
+                KeyCode::PageUp => *scroll = scroll.saturating_sub(self.page),
+                KeyCode::Home | KeyCode::Char('g') => *scroll = 0,
+                KeyCode::End | KeyCode::Char('G') => *scroll = usize::MAX / 2,
+                _ => {}
+            }
+            return;
+        }
+        if matches!(self.mode, Mode::Calendar) {
+            match k.code {
+                KeyCode::Esc | KeyCode::Char('q') | KeyCode::Backspace => {
+                    self.mode = Mode::Normal;
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    self.cal_scroll = self.cal_scroll.saturating_add(1)
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    self.cal_scroll = self.cal_scroll.saturating_sub(1)
+                }
+                KeyCode::PageDown | KeyCode::Char(' ') => {
+                    self.cal_scroll = self.cal_scroll.saturating_add(self.page)
+                }
+                KeyCode::PageUp => self.cal_scroll = self.cal_scroll.saturating_sub(self.page),
+                KeyCode::Home | KeyCode::Char('g') => self.cal_scroll = 0,
+                _ => {}
+            }
             return;
         }
         if let Mode::Lang(i) = &mut self.mode {
@@ -462,6 +548,21 @@ impl App {
                     buf: String::new(),
                 }
             }
+            KeyCode::Char('c') | KeyCode::Char('C') => {
+                self.cal_scroll = 0;
+                self.ensure_stars();
+                self.mode = Mode::Calendar;
+            }
+            KeyCode::Char('Y') => {
+                let text = self.share_text();
+                self.mode = Mode::Popup { text, scroll: 0 };
+            }
+            KeyCode::Char('?') => {
+                self.mode = Mode::Popup {
+                    text: help_text(),
+                    scroll: 0,
+                };
+            }
             _ => {}
         }
     }
@@ -509,6 +610,16 @@ impl App {
             KeyCode::End | KeyCode::Char('G') => self.scroll(i64::MAX / 2),
             KeyCode::Char('e') => self.start_edit(),
             KeyCode::Char('y') => self.copy_tab(),
+            KeyCode::Char('Y') => {
+                let text = self.share_text();
+                self.mode = Mode::Popup { text, scroll: 0 };
+            }
+            KeyCode::Char('?') => {
+                self.mode = Mode::Popup {
+                    text: help_text(),
+                    scroll: 0,
+                };
+            }
             KeyCode::Char('L') => self.open_lang(),
             KeyCode::Char('r') => self.start_run(),
             KeyCode::Char('1') => self.start_submit(1),
@@ -548,7 +659,34 @@ impl App {
         }
     }
 
-    /// Copies whatever tab is showing (puzzle text, input or output) to the clipboard.
+    fn share_text(&self) -> String {
+        let y = self.year();
+        let d = if let Some(v) = &self.view {
+            v.day
+        } else {
+            self.day()
+        };
+        let stars = self
+            .stars
+            .get(&y)
+            .and_then(|m| m.get(&d))
+            .copied()
+            .unwrap_or(0);
+
+        let star_str = match stars {
+            2 => "★★",
+            1 => "★☆",
+            _ => "☆☆",
+        };
+
+        format!(
+            "I just finished Advent of Code {y} Day {d} {star_str}!\n\
+             https://adventofcode.com/{y}/day/{d}\n\
+             \n\
+             (shared via aoc-tui)"
+        )
+    }
+
     fn copy_tab(&mut self) {
         let picked = self.view.as_ref().and_then(|v| match v.tab {
             Tab::Puzzle => v.desc.as_ref().map(|d| (render::html_to_text(d), "puzzle")),
