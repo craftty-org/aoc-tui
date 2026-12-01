@@ -20,8 +20,10 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
 - Run the solution (stdin = input, stdout = answers)
 - Submit part 1 / part 2 answers
 - Clipboard support for puzzle / input / output (`y`)
+- Share with a message.
 - Multiple language presets (D, C, C++, Rust, Python) + custom
 - Config and session stored under `~/.config/aoc/`
+- Calendar
 
 ## Requirements
 
@@ -92,26 +94,29 @@ cmd = odin run {file}
 | L          | Language picker       |
 | S          | Set session cookie    |
 | q / Esc    | Quit                  |
+| c          | Display Calendar      |
 
 ### Day view
 
-| Key          | Action                          |
-|--------------|---------------------------------|
-| p / i / o    | Puzzle / Input / Output tab     |
-| Tab / ← →    | Cycle tabs                      |
-| j / k        | Scroll                          |
-| Space / PgDn | Page down                       |
-| PgUp         | Page up                         |
-| g / G        | Top / bottom                    |
-| e            | Edit solution (`$EDITOR`)       |
-| r            | Run solution                    |
-| 1 / 2        | Submit part 1 / part 2          |
-| y            | Copy current tab to clipboard   |
-| R            | Refresh puzzle + stars          |
-| [ / ]        | Previous / next day             |
-| L            | Language picker                 |
-| S            | Set session cookie              |
-| q / Esc      | Back to picker                  |
+| Key          | Action                                            |
+|--------------|---------------------------------------------------|
+| p / i / o    | Puzzle / Input / Output tab                       |
+| Tab / ← →    | Cycle tabs                                        |
+| j / k        | Scroll                                            |
+| Space / PgDn | Page down                                         |
+| PgUp         | Page up                                           |
+| g / G        | Top / bottom                                      |
+| e            | Edit solution (`$EDITOR`)                         |
+| r            | Run solution                                      |
+| 1 / 2        | Submit part 1 / part 2                            |
+| y            | Copy current tab to clipboard                     |
+| Y            | Share your progress (Gives copy-pasteable message)|
+| R            | Refresh puzzle + stars                            |
+| [ / ]        | Previous / next day                               |
+| L            | Language picker                                   |
+| S            | Set session cookie                                |
+| q / Esc      | Back to picker                                    |
+| ?            | Expand help                                       |
 
 ## Data layout
 
@@ -135,9 +140,11 @@ Templates for each language already do this.
 
 ## Main UI
 
-![out](./assets/out.png) 
+![out](./assets/landing.png) 
 
 ![lang](./assets/lang.png)
+
+![calendar](./assets/calendar.png)
 
 ## Problem Statements
 
@@ -148,6 +155,15 @@ Templates for each language already do this.
 ![inputs](./assets/inputs.png)
 
 ![outputs](./assets/output.png)
+
+
+## Acknowledgements
+
+[Advent of Code](https://adventofcode.com) is an annual Advent calendar of programming puzzles created and run by [Eric Wastl](https://twitter.com/ericwastl) ([@topaz2078](https://github.com/topaz2078)). All puzzle text, inputs, and the Advent of Code name and branding belong to him. Many thanks to Eric, the AoC team, the beta testers, and the sponsors who keep it running and free for everyone.
+
+`aoc-tui` is an unofficial, fan-made client. It is not affiliated with or endorsed by Advent of Code. It only fetches your own puzzle text and inputs from adventofcode.com using your personal session cookie. It does not bundle, store in the repo, or redistribute any puzzle content. Please follow the [AoC automation guidelines](https://www.reddit.com/r/adventofcode/wiki/faqs/automation) and don't commit your puzzle inputs to public repos.
+
+If you enjoy AoC, consider supporting it at <https://adventofcode.com/support>.
 
 
 ## Credits
