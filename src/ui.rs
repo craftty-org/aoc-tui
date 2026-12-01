@@ -43,16 +43,27 @@ pub fn ui(f: &mut Frame, app: &mut App) {
         title,
     );
 
-    if app.view.is_some() {
-        draw_day(f, app, body);
-    } else {
-        draw_picker(f, app, body);
+    // Only draw the normal picker / day view when we are not in a modal mode
+    match &app.mode {
+        Mode::Calendar => {
+            draw_calendar(f, app, body);
+        }
+        Mode::Popup { .. } | Mode::Lang(_) | Mode::Prompt { .. } => {
+            // modal – leave the body empty; the match below draws the overlay
+        }
+        Mode::Normal => {
+            if app.view.is_some() {
+                draw_day(f, app, body);
+            } else {
+                draw_picker(f, app, body);
+            }
+        }
     }
 
     let hints = if app.view.is_some() {
-        "q back · p/i/o tabs · j/k scroll · e edit · y copy · r run · 1/2 submit · R refresh · [ ] prev/next day · L language · S session"
+        "q back · ? help · y copy · Y share · e edit · r run · 1/2 submit · p/i/o tabs"
     } else {
-        "↑↓ move · ←→/Tab switch pane · Enter open · L language · S session cookie · q quit"
+        "↑↓ move · ←→/Tab panes · Enter open · c calendar · Y share · ? help · q quit"
     };
     f.render_widget(
         Paragraph::new(vec![
@@ -104,19 +115,31 @@ pub fn ui(f: &mut Frame, app: &mut App) {
                 &mut st,
             );
         }
-        Mode::Popup(text) => {
-            let r = centered(f.area(), 70, 30);
+        Mode::Popup { text, scroll } => {
+            let r = centered(f.area(), 85, 70);
             f.render_widget(Clear, r);
+            let lines: Vec<Line> = text.lines().map(|l| Line::from(l.to_string())).collect();
+            let total = lines.len();
+            let h = r.height.saturating_sub(2) as usize;
+            let sc = (*scroll).min(total.saturating_sub(h));
+            let visible: Vec<Line> = lines.into_iter().skip(sc).take(h).collect();
             f.render_widget(
-                Paragraph::new(text.clone())
-                    .wrap(Wrap { trim: true })
+                Paragraph::new(visible)
+                    .wrap(Wrap { trim: false })
                     .block(
                         Block::default()
                             .borders(Borders::ALL)
-                            .title(" Result — press any key "),
+                            .title(format!(
+                                " Result — y copy · e open in $EDITOR · q/Esc close  ({}/{}) ",
+                                (sc + 1).min(total.max(1)),
+                                total.max(1)
+                            )),
                     ),
                 r,
             );
+        }
+        Mode::Calendar => {
+            // already drawn in the body above
         }
         Mode::Prompt { kind, buf } => {
             let title = match kind {
@@ -323,5 +346,83 @@ fn draw_day(f: &mut Frame, app: &mut App, area: Rect) {
     f.render_widget(
         Paragraph::new(lines).block(block).scroll((pscroll, 0)),
         body_a,
+    );
+}
+
+fn draw_calendar(f: &mut Frame, app: &mut App, area: Rect) {
+    let y = app.year();
+    let stars = app.stars.get(&y);
+    let days = days_in(y);
+
+    let [title, body] =
+        Layout::vertical([Constraint::Length(3), Constraint::Min(5)]).areas(area);
+
+    f.render_widget(
+        Paragraph::new(vec![
+            Line::from(Span::styled(
+                format!(" ★ Advent of Code {y} Calendar "),
+                Style::new().fg(Color::Green).add_modifier(Modifier::BOLD),
+            )),
+            Line::from(Span::styled(
+                "  gold = 2★   yellow = 1★   dim = locked / unsolved    q/Esc back",
+                Style::new().fg(Color::DarkGray),
+            )),
+        ]),
+        title,
+    );
+
+    let cols = 5u16;
+    let mut lines: Vec<Line> = vec![];
+    let mut day = 1u32;
+    while day <= days {
+        let mut spans = vec![];
+        for _ in 0..cols {
+            if day > days {
+                spans.push(Span::raw("          "));
+                continue;
+            }
+            let st = stars.and_then(|m| m.get(&day)).copied().unwrap_or(0);
+            let locked = !app.unlocked(y, day);
+
+            let (fg, label) = if locked {
+                (Color::DarkGray, format!("  {day:>2}  🔒 "))
+            } else if st == 2 {
+                (Color::Yellow, format!("  {day:>2}  ★★ "))
+            } else if st == 1 {
+                (Color::LightYellow, format!("  {day:>2}  ★☆ "))
+            } else {
+                (Color::Gray, format!("  {day:>2}  ☆☆ "))
+            };
+
+            spans.push(Span::styled(
+                label,
+                Style::new().fg(fg).add_modifier(Modifier::BOLD),
+            ));
+            day += 1;
+        }
+        lines.push(Line::from(spans));
+        lines.push(Line::from(""));
+    }
+
+    let total: u32 = stars
+        .map(|m| m.values().map(|&v| v as u32).sum())
+        .unwrap_or(0);
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        format!("  Total stars this year: {total}"),
+        Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+    )));
+
+    let h = body.height as usize;
+    let sc = app.cal_scroll.min(lines.len().saturating_sub(h));
+    let visible = lines.into_iter().skip(sc).take(h).collect::<Vec<_>>();
+
+    f.render_widget(
+        Paragraph::new(visible).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(format!(" {y}  ·  j/k scroll  ·  q back ")),
+        ),
+        body,
     );
 }
