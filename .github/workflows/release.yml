@@ -29,7 +29,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@master
         with:
           persist-credentials: false
           submodules: recursive
@@ -37,18 +37,32 @@ jobs:
         shell: bash
         run: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh"
       - name: Cache dist
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@master
         with:
           name: cargo-dist-cache
           path: ~/.cargo/bin/dist
       - id: plan
+        shell: bash
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          dist ${{ (!github.event.pull_request && format('plan --tag={0}', github.ref_name)) || 'plan' }} --output-format=json > plan-dist-manifest.json
+          if [ "$IS_PR" = "true" ]; then
+            dist plan --output-format=json > plan-dist-manifest.json
+          else
+            # The tag glob above is permissive; only accept a plain version tag
+            # before it reaches any shell command in this or later jobs.
+            if ! printf '%s' "$REF_NAME" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]*)?$'; then
+              echo "::error::Unsupported release tag: $REF_NAME"
+              exit 1
+            fi
+            dist plan --tag="$REF_NAME" --output-format=json > plan-dist-manifest.json
+          fi
           echo "dist ran successfully"
           cat plan-dist-manifest.json
           echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
       - name: "Upload dist-manifest.json"
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@master
         with:
           name: artifacts-plan-dist-manifest
           path: plan-dist-manifest.json
@@ -71,7 +85,7 @@ jobs:
       - name: enable windows longpaths
         run: |
           git config --global core.longpaths true
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@master
         with:
           persist-credentials: false
           submodules: recursive
@@ -104,7 +118,7 @@ jobs:
 
           cp dist-manifest.json "$BUILD_MANIFEST_NAME"
       - name: "Upload artifacts"
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@master
         with:
           name: artifacts-build-local-${{ join(matrix.targets, '_') }}
           path: |
@@ -121,7 +135,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/global-dist-manifest.json
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@master
         with:
           persist-credentials: false
           submodules: recursive
@@ -149,7 +163,7 @@ jobs:
 
           cp dist-manifest.json "$BUILD_MANIFEST_NAME"
       - name: "Upload artifacts"
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@master
         with:
           name: artifacts-build-global
           path: |
@@ -169,7 +183,7 @@ jobs:
     outputs:
       val: ${{ steps.host.outputs.manifest }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@master
         with:
           persist-credentials: false
           submodules: recursive
@@ -193,7 +207,7 @@ jobs:
           cat dist-manifest.json
           echo "manifest=$(jq -c "." dist-manifest.json)" >> "$GITHUB_OUTPUT"
       - name: "Upload dist-manifest.json"
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@master
         with:
           name: artifacts-dist-manifest
           path: dist-manifest.json
@@ -213,12 +227,13 @@ jobs:
           ANNOUNCEMENT_BODY: "${{ fromJson(steps.host.outputs.manifest).announcement_github_body }}"
           PRERELEASE_FLAG: "${{ fromJson(steps.host.outputs.manifest).announcement_is_prerelease && '--prerelease' || '' }}"
           RELEASE_COMMIT: "${{ github.sha }}"
+          RELEASE_TAG: "${{ needs.plan.outputs.tag }}"
         run: |
           # Write and read notes from a file to avoid quoting breaking things
           echo "$ANNOUNCEMENT_BODY" > "$RUNNER_TEMP/notes.txt"
 
           # create-release = false, so no draft exists yet: create it with all files attached
-          gh release create "${{ needs.plan.outputs.tag }}" \
+          gh release create "$RELEASE_TAG" \
             --target "$RELEASE_COMMIT" \
             $PRERELEASE_FLAG \
             --title "$ANNOUNCEMENT_TITLE" \
@@ -234,7 +249,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@master
         with:
           persist-credentials: false
           submodules: recursive

@@ -139,6 +139,14 @@ Your program must:
 
 Templates for each language already do this.
 
+## Development
+
+Enable the repository's git hooks (typos, rustfmt, clippy, rumdl):
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Images
 
 ### Splash Screen
