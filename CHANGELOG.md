@@ -59,5 +59,5 @@
 
 
 ### :tada: New Contributors
-- @Vaishnav-Sabari-Girish made their first contribution in [#10](https://github.com/craftty-org/aoc-tui/pull/10)
+- @Vaishnav-Sabari-Girish made their first contribution
 - @prjctimg made their first contribution
