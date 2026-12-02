@@ -165,7 +165,7 @@ Templates for each language already do this.
 
 ## Acknowledgements
 
-[Advent of Code](https://adventofcode.com) is an annual Advent calendar of programming puzzles created and run by [Eric Wastl](https://twitter.com/ericwastl) ([@topaz2078](https://github.com/topaz2078)). All puzzle text, inputs, and the Advent of Code name and branding belong to him. Many thanks to Eric, the AoC team, the beta testers, and the sponsors who keep it running and free for everyone.
+[Advent of Code](https://adventofcode.com) is an annual Advent calendar of programming puzzles created and run by [Eric Wastl](https://twitter.com/ericwastl) ([@topaz](https://github.com/topaz)). All puzzle text, inputs, and the Advent of Code name and branding belong to him. Many thanks to Eric, the AoC team, the beta testers, and the sponsors who keep it running and free for everyone.
 
 `aoc-tui` is an unofficial, fan-made client. It is not affiliated with or endorsed by Advent of Code. It only fetches your own puzzle text and inputs from adventofcode.com using your personal session cookie. It does not bundle, store in the repo, or redistribute any puzzle content. Please follow the [AoC automation guidelines](https://www.reddit.com/r/adventofcode/wiki/faqs/automation) and don't commit your puzzle inputs to public repos.
 
