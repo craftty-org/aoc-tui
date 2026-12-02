@@ -285,6 +285,9 @@ impl App {
                         let _ = fs::create_dir_all(self.cfg.day_dir(y, 1).parent().unwrap());
                         let _ = fs::write(self.cfg.calendar_file(y), &c);
                         self.cal_html.insert(y, c);
+                    } else {
+                        self.stars_req.remove(&y);
+                        self.status = format!("Couldn't load calendar for {y}");
                     }
                 }
                 Err(e) => {

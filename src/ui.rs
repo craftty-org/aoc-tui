@@ -403,13 +403,7 @@ fn draw_calendar(f: &mut Frame, app: &mut App, area: Rect) {
     );
 
     // Countdown for the next puzzle, only while this year's event is running.
-    let next = if y == app.now.0 && app.now.1 == 12 {
-        (1..=days)
-            .find(|&d| !app.unlocked(y, d))
-            .and_then(|d| calendar::countdown(y, d).map(|c| (d, c)))
-    } else {
-        None
-    };
+    let next = calendar::next_unlock(y, days);
 
     let Some(html) = app.cal_html.get(&y) else {
         let msg = if app.session.is_empty() {

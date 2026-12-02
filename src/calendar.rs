@@ -53,11 +53,19 @@ fn strip_train(s: &str) -> String {
     }
 }
 
-/// Time left until the puzzle unlocks (midnight EST = 05:00 UTC), as HH:MM:SS.
-pub fn countdown(year: i32, day: u32) -> Option<String> {
-    let t = Utc.with_ymd_and_hms(year, 12, day, 5, 0, 0).single()?;
-    let s = (t - Utc::now()).num_seconds().max(0);
-    Some(format!("{:02}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60))
+/// The next puzzle to unlock and the time left, as HH:MM:SS. Puzzles unlock at
+/// midnight EST (05:00 UTC), so this goes by that instant, not the local date.
+/// Only returns something when the unlock is less than a day away.
+pub fn next_unlock(year: i32, days: u32) -> Option<(u32, String)> {
+    let now = Utc::now();
+    (1..=days).find_map(|d| {
+        let t = Utc.with_ymd_and_hms(year, 12, d, 5, 0, 0).single()?;
+        let s = (t - now).num_seconds();
+        if s <= 0 {
+            return None;
+        }
+        (s < 24 * 3600).then(|| (d, format!("{:02}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)))
+    })
 }
 
 fn attr<'a>(tag: &'a str, name: &str) -> &'a str {
@@ -129,7 +137,7 @@ fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
             continue;
         }
         // A '<' that doesn't start a tag is plain text.
-        let i = rest[1..].find('<').map(|n| n + 1).unwrap_or(rest.len());
+        let i = rest.char_indices().skip(1).find(|(_, c)| *c == '<').map(|(i, _)| i).unwrap_or(rest.len());
         let style = *stack.last().unwrap();
         for (n, seg) in decode(&rest[..i]).split('\n').enumerate() {
             if n > 0 {
