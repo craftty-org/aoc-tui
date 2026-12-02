@@ -22,10 +22,9 @@ pub fn extract(html: &str) -> Option<String> {
     let re = Regex::new(r#"(?s)<pre class="calendar[^"]*">(.*?)</pre>"#).unwrap();
     let inner = strip_train(&re.captures(html)?[1]);
     // The page's JavaScript fills in the countdown; drop it (we compute our own).
-    let junk = Regex::new(
-        r#"(?s)<script.*?</script>|<span[^>]*id="calendar-countdown"[^>]*>.*?</span>"#,
-    )
-    .unwrap();
+    let junk =
+        Regex::new(r#"(?s)<script.*?</script>|<span[^>]*id="calendar-countdown"[^>]*>.*?</span>"#)
+            .unwrap();
     Some(junk.replace_all(&inner, "").into_owned())
 }
 
@@ -64,7 +63,12 @@ pub fn next_unlock(year: i32, days: u32) -> Option<(u32, String)> {
         if s <= 0 {
             return None;
         }
-        (s < 24 * 3600).then(|| (d, format!("{:02}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)))
+        (s < 24 * 3600).then(|| {
+            (
+                d,
+                format!("{:02}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60),
+            )
+        })
     })
 }
 
@@ -137,7 +141,12 @@ fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
             continue;
         }
         // A '<' that doesn't start a tag is plain text.
-        let i = rest.char_indices().skip(1).find(|(_, c)| *c == '<').map(|(i, _)| i).unwrap_or(rest.len());
+        let i = rest
+            .char_indices()
+            .skip(1)
+            .find(|(_, c)| *c == '<')
+            .map(|(i, _)| i)
+            .unwrap_or(rest.len());
         let style = *stack.last().unwrap();
         for (n, seg) in decode(&rest[..i]).split('\n').enumerate() {
             if n > 0 {
@@ -175,8 +184,10 @@ pub fn lines(inner: &str, next: Option<(u32, String)>) -> Vec<Line<'static>> {
             if !text.chars().any(|c| c.is_ascii_digit()) {
                 let pad = LABEL_COL.saturating_sub(text.chars().count());
                 l.spans.push(Span::raw(" ".repeat(pad)));
-                l.spans
-                    .push(Span::styled(format!("{d:>2}"), Style::new().fg(Color::DarkGray)));
+                l.spans.push(Span::styled(
+                    format!("{d:>2}"),
+                    Style::new().fg(Color::DarkGray),
+                ));
             }
             l.spans
                 .push(Span::styled(format!(" {t}"), Style::new().fg(Color::Gray)));

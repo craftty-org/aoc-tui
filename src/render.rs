@@ -105,7 +105,12 @@ impl R {
     }
 
     fn blank(&mut self) {
-        if self.out.last().map(|l| !l.spans.is_empty()).unwrap_or(false) {
+        if self
+            .out
+            .last()
+            .map(|l| !l.spans.is_empty())
+            .unwrap_or(false)
+        {
             self.out.push(Line::default());
         }
     }

@@ -31,10 +31,10 @@ fn run(term: &mut ratatui::DefaultTerminal) -> io::Result<()> {
 
         term.draw(|f| ui::ui(f, &mut app))?;
 
-        if event::poll(Duration::from_millis(100))? {
-            if let Event::Key(k) = event::read()? {
-                app.on_key(k);
-            }
+        if event::poll(Duration::from_millis(100))?
+            && let Event::Key(k) = event::read()?
+        {
+            app.on_key(k);
         }
 
         if let Some(path) = app.edit.take() {

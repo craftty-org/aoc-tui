@@ -10,7 +10,12 @@ pub static LOGO: LazyLock<Vec<Line<'static>>> = LazyLock::new(|| ansi_lines(RAW)
 
 pub fn width() -> u16 {
     LOGO.iter()
-        .map(|l| l.spans.iter().map(|s| s.content.chars().count()).sum::<usize>())
+        .map(|l| {
+            l.spans
+                .iter()
+                .map(|s| s.content.chars().count())
+                .sum::<usize>()
+        })
         .max()
         .unwrap_or(0) as u16
 }

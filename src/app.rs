@@ -95,11 +95,7 @@ pub enum Msg {
 }
 
 pub fn days_in(year: i32) -> u32 {
-    if year >= 2025 {
-        12
-    } else {
-        25
-    }
+    if year >= 2025 { 12 } else { 25 }
 }
 
 pub fn opens_text(year: i32) -> String {
@@ -177,11 +173,7 @@ impl App {
         let years: Vec<i32> = (2015..=now.0).rev().collect();
         let in_season = now.1 == 12;
         let mut year_state = ListState::default();
-        year_state.select(Some(if in_season {
-            0
-        } else {
-            1.min(years.len() - 1)
-        }));
+        year_state.select(Some(if in_season { 0 } else { 1.min(years.len() - 1) }));
         let mut day_state = ListState::default();
         let d = if in_season {
             now.2.min(days_in(now.0))
@@ -300,10 +292,11 @@ impl App {
                     let dir = self.cfg.day_dir(y, d);
                     let _ = fs::create_dir_all(&dir);
                     let _ = fs::write(dir.join("puzzle.html"), &html);
-                    if let Some(v) = &mut self.view {
-                        if v.year == y && v.day == d {
-                            v.desc = Some(extract(&html));
-                        }
+                    if let Some(v) = &mut self.view
+                        && v.year == y
+                        && v.day == d
+                    {
+                        v.desc = Some(extract(&html));
                     }
                     self.status = format!("Puzzle {y} day {d} loaded");
                 }
@@ -314,10 +307,11 @@ impl App {
                     let dir = self.cfg.day_dir(y, d);
                     let _ = fs::create_dir_all(&dir);
                     let _ = fs::write(dir.join("input.txt"), &text);
-                    if let Some(v) = &mut self.view {
-                        if v.year == y && v.day == d {
-                            v.input = Some(text);
-                        }
+                    if let Some(v) = &mut self.view
+                        && v.year == y
+                        && v.day == d
+                    {
+                        v.input = Some(text);
                     }
                     self.status = format!("Input {y} day {d} downloaded");
                 }
@@ -350,10 +344,7 @@ impl App {
             Msg::Submit(y, d, r) => match r {
                 Ok(text) => {
                     let ok = text.contains("the right answer") && !text.contains("not the right");
-                    self.mode = Mode::Popup {
-                        text,
-                        scroll: 0,
-                    };
+                    self.mode = Mode::Popup { text, scroll: 0 };
                     if ok {
                         self.stars_req.remove(&y);
                         self.fetch_stars(y);
@@ -367,10 +358,7 @@ impl App {
 
     fn open_day(&mut self, y: i32, d: u32) {
         if !self.started(y) {
-            self.status = format!(
-                "Advent of Code {y} hasn't started yet. {}",
-                opens_text(y)
-            );
+            self.status = format!("Advent of Code {y} hasn't started yet. {}", opens_text(y));
             return;
         }
         if !self.unlocked(y, d) {
@@ -428,10 +416,10 @@ impl App {
     }
 
     pub fn tick(&mut self) {
-        if let Mode::Splash(t) = self.mode {
-            if t.elapsed() >= Duration::from_secs(3) {
-                self.mode = Mode::Normal;
-            }
+        if let Mode::Splash(t) = self.mode
+            && t.elapsed() >= Duration::from_secs(3)
+        {
+            self.mode = Mode::Normal;
         }
     }
 
@@ -470,7 +458,9 @@ impl App {
                 }
                 KeyCode::Down | KeyCode::Char('j') => *scroll = scroll.saturating_add(1),
                 KeyCode::Up | KeyCode::Char('k') => *scroll = scroll.saturating_sub(1),
-                KeyCode::PageDown | KeyCode::Char(' ') => *scroll = scroll.saturating_add(self.page),
+                KeyCode::PageDown | KeyCode::Char(' ') => {
+                    *scroll = scroll.saturating_add(self.page)
+                }
                 KeyCode::PageUp => *scroll = scroll.saturating_sub(self.page),
                 KeyCode::Home | KeyCode::Char('g') => *scroll = 0,
                 KeyCode::End | KeyCode::Char('G') => *scroll = usize::MAX / 2,
@@ -576,10 +566,10 @@ impl App {
                 self.cal_scroll = 0;
                 self.ensure_stars();
                 let y = self.year();
-                if !self.cal_html.contains_key(&y) {
-                    if let Ok(c) = fs::read_to_string(self.cfg.calendar_file(y)) {
-                        self.cal_html.insert(y, c);
-                    }
+                if !self.cal_html.contains_key(&y)
+                    && let Ok(c) = fs::read_to_string(self.cfg.calendar_file(y))
+                {
+                    self.cal_html.insert(y, c);
                 }
                 self.mode = Mode::Calendar;
             }
