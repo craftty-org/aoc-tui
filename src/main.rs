@@ -11,7 +11,12 @@ use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
 
+use clap::Parser;
 use ratatui::crossterm::event::{self, Event};
+
+#[derive(Parser)]
+#[command(name = "aoc-tui", version, about)]
+struct Cli {}
 
 fn run(term: &mut ratatui::DefaultTerminal) -> io::Result<()> {
     let (tx, rx) = mpsc::channel();
@@ -56,6 +61,8 @@ fn run(term: &mut ratatui::DefaultTerminal) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
+    let _cli = Cli::parse();
+
     let mut term = ratatui::init();
     let res = run(&mut term);
     ratatui::restore();
