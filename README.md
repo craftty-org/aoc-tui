@@ -140,6 +140,10 @@ Templates for each language already do this.
 
 # Images
 
+## Splash Screen
+
+![splash](./assets/splash.png)
+
 ## Main UI
 
 ![out](./assets/landing.png) 
