@@ -36,7 +36,17 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
   `clip.exe`  
   (falls back to OSC 52)
 
-## Quick start
+## Installation
+
+### Crates.io
+
+```bash
+cargo install aoc-tui
+# OR
+cargo binstall aoc-tui
+```
+
+### From source
 
 ```bash
 git clone https://github.com/craftty-org/aoc-tui
