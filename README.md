@@ -6,8 +6,9 @@
 
 A terminal UI for [Advent of Code](https://adventofcode.com).
 
-
-Browse years/days, view the puzzle text with basic HTML styling, download your personal input, edit a solution in your `$EDITOR`, run it, and submit answers — all from one TUI.
+Browse years/days, view the puzzle text with basic HTML styling, download your
+personal input, edit a solution in your `$EDITOR`, run it, and submit answers —
+all from one TUI.
 
 This is a modular Rust rewrite of the original single-file `rust-script`:
 
@@ -31,7 +32,8 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
 
 - Rust toolchain (`cargo`)
 - A terminal that supports the usual TUI features
-- Optional clipboard helpers: `wl-copy`, `xclip`, `xsel`, `pbcopy`, or `clip.exe`  
+- Optional clipboard helpers: `wl-copy`, `xclip`, `xsel`, `pbcopy`, or
+  `clip.exe`  
   (falls back to OSC 52)
 
 ## Quick start
@@ -66,7 +68,6 @@ Press **L** to choose a preset:
 | C++      | `.cpp`    | `g++ -O2 -std=c++20 -o sol_bin {file} && ./sol_bin` |
 | Rust     | `.rs`     | `rust-script {file}`                             |
 | Python   | `.py`     | `python3 {file}`                                 |
-
 
 Choice is saved in `~/.config/aoc/config`.
 
@@ -122,7 +123,7 @@ cmd = odin run {file}
 
 ## Data layout
 
-```
+```text
 ~/.config/aoc                    
 ├── config                # lang / ext / cmd
 └── .session              # session cookie
@@ -138,23 +139,23 @@ Your program must:
 
 Templates for each language already do this.
 
-# Images
+## Images
 
-## Splash Screen
+### Splash Screen
 
 ![splash](./assets/splash.png)
 
-## Main UI
+### Main UI
 
-![out](./assets/landing.png) 
+![out](./assets/landing.png)
 
 ![lang](./assets/lang.png)
 
 ![calendar](./assets/calendar.png)
 
-## Problem Statements
+### Problem Statements
 
-### Problem screen
+#### Problem screen
 
 ![problem](./assets/problem.png)
 
@@ -162,23 +163,32 @@ Templates for each language already do this.
 
 ![outputs](./assets/output.png)
 
+### Acknowledgements
 
-## Acknowledgements
+[Advent of Code](https://adventofcode.com) is an annual Advent calendar of
+programming puzzles created and run by
+[Eric Wastl](https://twitter.com/ericwastl)
+([@topaz](https://github.com/topaz)). All puzzle text, inputs, and the Advent of
+Code name and branding belong to him. Many thanks to Eric, the AoC team, the
+beta testers, and the sponsors who keep it running and free for everyone.
 
-[Advent of Code](https://adventofcode.com) is an annual Advent calendar of programming puzzles created and run by [Eric Wastl](https://twitter.com/ericwastl) ([@topaz](https://github.com/topaz)). All puzzle text, inputs, and the Advent of Code name and branding belong to him. Many thanks to Eric, the AoC team, the beta testers, and the sponsors who keep it running and free for everyone.
-
-`aoc-tui` is an unofficial, fan-made client. It is not affiliated with or endorsed by Advent of Code. It only fetches your own puzzle text and inputs from adventofcode.com using your personal session cookie. It does not bundle, store in the repo, or redistribute any puzzle content. Please follow the [AoC automation guidelines](https://www.reddit.com/r/adventofcode/wiki/faqs/automation) and don't commit your puzzle inputs to public repos.
+`aoc-tui` is an unofficial, fan-made client. It is not affiliated with or
+endorsed by Advent of Code. It only fetches your own puzzle text and inputs from
+adventofcode.com using your personal session cookie. It does not bundle, store
+in the repo, or redistribute any puzzle content. Please follow the
+[AoC automation guidelines](https://www.reddit.com/r/adventofcode/wiki/faqs/automation)
+and don't commit your puzzle inputs to public repos.
 
 If you enjoy AoC, consider supporting it at <https://adventofcode.com/support>.
 
-
-## Credits
+### Credits
 
 Original single-file `rust-script` implementation:
 
-https://codeberg.org/Vaishnav-Sabari-Girish/dotfiles/src/branch/main/zsh/.local/bin/aoc.rs
+<https://codeberg.org/Vaishnav-Sabari-Girish/dotfiles/src/branch/main/zsh/.local/bin/aoc.rs>
 
-This repository is a modular conversion of that script into a proper Cargo binary crate.
+This repository is a modular conversion of that script into a proper Cargo
+binary crate.
 
 (c) 2026, [Vaishnav-Sabari-Girish](https://vaishnavs.is-a.dev/)
 
