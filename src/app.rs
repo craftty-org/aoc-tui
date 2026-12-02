@@ -44,6 +44,7 @@ pub enum Prompt {
 
 pub enum Mode {
     Normal,
+    Splash(Instant),
     Prompt { kind: Prompt, buf: String },
     Popup { text: String, scroll: usize },
     Lang(usize),
@@ -206,7 +207,7 @@ impl App {
             stars: HashMap::new(),
             stars_req: HashSet::new(),
             view: None,
-            mode: Mode::Normal,
+            mode: Mode::Splash(Instant::now()),
             status,
             edit: None,
             running: false,
@@ -415,12 +416,24 @@ impl App {
         }
     }
 
+    pub fn tick(&mut self) {
+        if let Mode::Splash(t) = self.mode {
+            if t.elapsed() >= Duration::from_secs(3) {
+                self.mode = Mode::Normal;
+            }
+        }
+    }
+
     pub fn on_key(&mut self, k: KeyEvent) {
         if k.kind != KeyEventKind::Press {
             return;
         }
         if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
             self.quit = true;
+            return;
+        }
+        if matches!(self.mode, Mode::Splash(_)) {
+            self.mode = Mode::Normal;
             return;
         }
         if let Mode::Popup { text, scroll } = &mut self.mode {

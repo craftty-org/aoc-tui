@@ -7,6 +7,7 @@ use ratatui::{
 };
 
 use crate::app::{days_in, opens_text, App, Mode, Pane, Prompt, Tab};
+use crate::logo;
 use crate::render;
 
 fn centered(area: Rect, pw: u16, ph: u16) -> Rect {
@@ -21,6 +22,10 @@ fn centered(area: Rect, pw: u16, ph: u16) -> Rect {
 }
 
 pub fn ui(f: &mut Frame, app: &mut App) {
+    if matches!(app.mode, Mode::Splash(_)) {
+        draw_splash(f, f.area());
+        return;
+    }
     let [title, body, footer] =
         Layout::vertical([Constraint::Length(1), Constraint::Min(3), Constraint::Length(2)])
             .areas(f.area());
@@ -48,7 +53,7 @@ pub fn ui(f: &mut Frame, app: &mut App) {
         Mode::Calendar => {
             draw_calendar(f, app, body);
         }
-        Mode::Popup { .. } | Mode::Lang(_) | Mode::Prompt { .. } => {
+        Mode::Splash(_) | Mode::Popup { .. } | Mode::Lang(_) | Mode::Prompt { .. } => {
             // modal – leave the body empty; the match below draws the overlay
         }
         Mode::Normal => {
@@ -77,7 +82,7 @@ pub fn ui(f: &mut Frame, app: &mut App) {
     );
 
     match &app.mode {
-        Mode::Normal => {}
+        Mode::Normal | Mode::Splash(_) => {}
         Mode::Lang(sel) => {
             let a = f.area();
             let w = 90.min(a.width);
@@ -160,6 +165,32 @@ pub fn ui(f: &mut Frame, app: &mut App) {
                 r,
             );
         }
+    }
+}
+
+fn draw_splash(f: &mut Frame, area: Rect) {
+    let w = logo::width().min(area.width);
+    let h = logo::height().min(area.height);
+    // Centre the logo + hint as one block, then nudge it up a little (optical centre).
+    let block_h = (h + 2).min(area.height);
+    let lift = area.height / 12;
+    let y = area.y + (area.height - block_h) / 2;
+    let r = Rect::new(
+        area.x + (area.width - w) / 2,
+        y.saturating_sub(lift).max(area.y),
+        w,
+        h,
+    );
+    f.render_widget(Paragraph::new(logo::LOGO.clone()), r);
+
+    let hint_y = r.y + h + 1;
+    if hint_y < area.y + area.height {
+        f.render_widget(
+            Paragraph::new("press any key to continue")
+                .alignment(ratatui::layout::Alignment::Center)
+                .style(Style::new().fg(Color::DarkGray)),
+            Rect::new(area.x, hint_y, area.width, 1),
+        );
     }
 }
 

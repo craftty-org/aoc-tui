@@ -1,8 +1,10 @@
 # aoc-tui
 
-A terminal UI for [Advent of Code](https://adventofcode.com).
+<p align="center">
+  <img src="assets/logo.svg" alt="logo" width=400 />
+</p>
 
-![img](./assets/landing.png)
+A terminal UI for [Advent of Code](https://adventofcode.com).
 
 
 Browse years/days, view the puzzle text with basic HTML styling, download your personal input, edit a solution in your `$EDITOR`, run it, and submit answers — all from one TUI.

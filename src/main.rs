@@ -2,6 +2,7 @@ mod app;
 mod clipboard;
 mod config;
 mod http;
+mod logo;
 mod render;
 mod ui;
 
@@ -20,6 +21,7 @@ fn run(term: &mut ratatui::DefaultTerminal) -> io::Result<()> {
         while let Ok(m) = rx.try_recv() {
             app.on_msg(m);
         }
+        app.tick();
 
         term.draw(|f| ui::ui(f, &mut app))?;
 
