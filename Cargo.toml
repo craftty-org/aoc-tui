@@ -7,7 +7,7 @@ license = "MIT"
 description = "A TUI for Advent of Code"
 readme = "README.md"
 repository = "https://github.com/craftty-org/aoc-tui"
-keywords = ["cli", "aoc", "tui"]
+keywords = ["cli", "aoc"]
 categories = ["command-line-utilities", "tui"]
 
 [dependencies]
