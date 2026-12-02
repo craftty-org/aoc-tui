@@ -1,12 +1,12 @@
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Tabs, Wrap},
-    Frame,
 };
 
-use crate::app::{days_in, opens_text, App, Mode, Pane, Prompt, Tab};
+use crate::app::{App, Mode, Pane, Prompt, Tab, days_in, opens_text};
 use crate::calendar;
 use crate::logo;
 use crate::render;
@@ -27,9 +27,12 @@ pub fn ui(f: &mut Frame, app: &mut App) {
         draw_splash(f, f.area());
         return;
     }
-    let [title, body, footer] =
-        Layout::vertical([Constraint::Length(1), Constraint::Min(3), Constraint::Length(2)])
-            .areas(f.area());
+    let [title, body, footer] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(3),
+        Constraint::Length(2),
+    ])
+    .areas(f.area());
 
     f.render_widget(
         Paragraph::new(Line::from(vec![
@@ -130,17 +133,13 @@ pub fn ui(f: &mut Frame, app: &mut App) {
             let sc = (*scroll).min(total.saturating_sub(h));
             let visible: Vec<Line> = lines.into_iter().skip(sc).take(h).collect();
             f.render_widget(
-                Paragraph::new(visible)
-                    .wrap(Wrap { trim: false })
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title(format!(
-                                " Result — y copy · e open in $EDITOR · q/Esc close  ({}/{}) ",
-                                (sc + 1).min(total.max(1)),
-                                total.max(1)
-                            )),
-                    ),
+                Paragraph::new(visible).wrap(Wrap { trim: false }).block(
+                    Block::default().borders(Borders::ALL).title(format!(
+                        " Result — y copy · e open in $EDITOR · q/Esc close  ({}/{}) ",
+                        (sc + 1).min(total.max(1)),
+                        total.max(1)
+                    )),
+                ),
                 r,
             );
         }
@@ -229,10 +228,7 @@ fn draw_picker(f: &mut Frame, app: &mut App, area: Rect) {
             let st = m.and_then(|m| m.get(&d)).copied().unwrap_or(0) as usize;
             let locked = !app.unlocked(y, d);
             let mut spans = vec![Span::raw(format!("Day {d:>2}  "))];
-            spans.push(Span::styled(
-                "★".repeat(st),
-                Style::new().fg(Color::Yellow),
-            ));
+            spans.push(Span::styled("★".repeat(st), Style::new().fg(Color::Yellow)));
             if st < 2 && !locked {
                 spans.push(Span::styled(
                     "☆".repeat(2 - st),
@@ -385,8 +381,7 @@ fn draw_calendar(f: &mut Frame, app: &mut App, area: Rect) {
     let y = app.year();
     let days = days_in(y);
 
-    let [title, body] =
-        Layout::vertical([Constraint::Length(2), Constraint::Min(3)]).areas(area);
+    let [title, body] = Layout::vertical([Constraint::Length(2), Constraint::Min(3)]).areas(area);
 
     f.render_widget(
         Paragraph::new(vec![

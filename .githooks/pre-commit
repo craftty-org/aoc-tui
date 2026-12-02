@@ -1,0 +1,89 @@
+#!/bin/sh
+# Enable with: git config core.hooksPath .githooks
+set -e
+
+# Ensure the script runs from the repository root
+cd "$(git rev-parse --show-toplevel)"
+
+# Staged file lists are NUL-separated and selected with git pathspecs, so
+# filenames with odd characters (including newlines) are never split.
+# ACMR = added, copied, modified, renamed.
+RS_FILES=$(mktemp)
+MD_FILES=$(mktemp)
+trap 'rm -f "$RS_FILES" "$MD_FILES"' EXIT
+
+# Rust sources and Cargo manifests (dependency changes can introduce
+# clippy/cargo warnings; drop the Cargo entries if unwanted)
+git diff --cached --name-only -z --diff-filter=ACMR -- \
+  '*.rs' ':(glob)**/Cargo.toml' ':(glob)**/Cargo.lock' >"$RS_FILES"
+
+# Markdown (ignoring target/ and CHANGELOG.md)
+git diff --cached --name-only -z --diff-filter=ACMR -- \
+  '*.md' ':(exclude,glob)**/target/**' ':(exclude,glob)**/CHANGELOG.md' >"$MD_FILES"
+
+# Auto-fixes below re-stage whole files, which would also pull any unstaged
+# hunks into the commit. Refuse to run the fixers on partially staged files.
+check_clean() {
+  partial=$(xargs -0 env GIT_LITERAL_PATHSPECS=1 git diff --name-only -- <"$1")
+  if [ -n "$partial" ]; then
+    echo "These staged files also have unstaged changes:" >&2
+    echo "$partial" >&2
+    echo "Stage or stash the remaining changes, then commit again." >&2
+    exit 1
+  fi
+}
+
+restage() {
+  GIT_LITERAL_PATHSPECS=1 git add --pathspec-from-file="$1" --pathspec-file-nul
+}
+
+# Always: typos
+echo "Checking for typos..."
+typos
+
+if [ -s "$RS_FILES" ]; then
+  check_clean "$RS_FILES"
+
+  # Only auto-stage Cargo.lock if it had no unstaged edits of its own
+  lock_tracked=0
+  lock_clean=0
+  if git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
+    lock_tracked=1
+    git diff --quiet -- Cargo.lock && lock_clean=1
+  fi
+
+  echo "Formatting Rust code (Workspace)..."
+  # --all automatically formats the main binary and all workspace crates
+  cargo fmt --all
+
+  # Re-stage the staged files so the formatting is included in the commit
+  restage "$RS_FILES"
+
+  echo "Running Clippy (Workspace)..."
+  # Fail the commit if there are any warnings
+  cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  # cargo may have updated Cargo.lock while running; include it in this commit
+  if [ "$lock_tracked" = 1 ] && ! git diff --quiet -- Cargo.lock; then
+    if [ "$lock_clean" = 1 ]; then
+      echo "Cargo.lock changed, staging it..."
+      git add Cargo.lock
+    else
+      echo "Cargo.lock changed but had unstaged edits; not staging it." >&2
+    fi
+  fi
+else
+  echo "No Rust changes, skipping fmt and clippy."
+fi
+
+if [ -s "$MD_FILES" ]; then
+  check_clean "$MD_FILES"
+  echo "Fixing staged markdown files..."
+  xargs -0 rumdl check --fix <"$MD_FILES"
+  # Re-stage the fixed files so they make it into the commit
+  restage "$MD_FILES"
+else
+  echo "No markdown changes, skipping rumdl."
+fi
+
+exit 0

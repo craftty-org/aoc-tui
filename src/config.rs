@@ -55,10 +55,10 @@ fn default_root() -> PathBuf {
             .unwrap_or_else(|_| ".".into());
         return PathBuf::from(home).join("aoc");
     }
-    if let Ok(x) = std::env::var("XDG_CONFIG_HOME") {
-        if !x.trim().is_empty() {
-            return PathBuf::from(x).join("aoc");
-        }
+    if let Ok(x) = std::env::var("XDG_CONFIG_HOME")
+        && !x.trim().is_empty()
+    {
+        return PathBuf::from(x).join("aoc");
     }
     PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
         .join(".config")
@@ -183,7 +183,9 @@ impl Config {
     }
 
     pub fn day_dir(&self, year: i32, day: u32) -> PathBuf {
-        self.root.join(year.to_string()).join(format!("day{day:02}"))
+        self.root
+            .join(year.to_string())
+            .join(format!("day{day:02}"))
     }
 
     pub fn calendar_file(&self, year: i32) -> PathBuf {
@@ -195,10 +197,10 @@ impl Config {
     }
 
     pub fn load_session(&self) -> String {
-        if let Ok(s) = std::env::var("AOC_SESSION") {
-            if !s.trim().is_empty() {
-                return s.trim().to_string();
-            }
+        if let Ok(s) = std::env::var("AOC_SESSION")
+            && !s.trim().is_empty()
+        {
+            return s.trim().to_string();
         }
         fs::read_to_string(self.session_file())
             .map(|s| s.trim().to_string())
