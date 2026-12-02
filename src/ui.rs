@@ -7,6 +7,7 @@ use ratatui::{
 };
 
 use crate::app::{days_in, opens_text, App, Mode, Pane, Prompt, Tab};
+use crate::calendar;
 use crate::logo;
 use crate::render;
 
@@ -382,11 +383,10 @@ fn draw_day(f: &mut Frame, app: &mut App, area: Rect) {
 
 fn draw_calendar(f: &mut Frame, app: &mut App, area: Rect) {
     let y = app.year();
-    let stars = app.stars.get(&y);
     let days = days_in(y);
 
     let [title, body] =
-        Layout::vertical([Constraint::Length(3), Constraint::Min(5)]).areas(area);
+        Layout::vertical([Constraint::Length(2), Constraint::Min(3)]).areas(area);
 
     f.render_widget(
         Paragraph::new(vec![
@@ -395,65 +395,42 @@ fn draw_calendar(f: &mut Frame, app: &mut App, area: Rect) {
                 Style::new().fg(Color::Green).add_modifier(Modifier::BOLD),
             )),
             Line::from(Span::styled(
-                "  gold = 2★   yellow = 1★   dim = locked / unsolved    q/Esc back",
+                "  j/k scroll · q/Esc back",
                 Style::new().fg(Color::DarkGray),
             )),
         ]),
         title,
     );
 
-    let cols = 5u16;
-    let mut lines: Vec<Line> = vec![];
-    let mut day = 1u32;
-    while day <= days {
-        let mut spans = vec![];
-        for _ in 0..cols {
-            if day > days {
-                spans.push(Span::raw("          "));
-                continue;
-            }
-            let st = stars.and_then(|m| m.get(&day)).copied().unwrap_or(0);
-            let locked = !app.unlocked(y, day);
+    // Countdown for the next puzzle, only while this year's event is running.
+    let next = calendar::next_unlock(y, days);
 
-            let (fg, label) = if locked {
-                (Color::DarkGray, format!("  {day:>2}  🔒 "))
-            } else if st == 2 {
-                (Color::Yellow, format!("  {day:>2}  ★★ "))
-            } else if st == 1 {
-                (Color::LightYellow, format!("  {day:>2}  ★☆ "))
-            } else {
-                (Color::Gray, format!("  {day:>2}  ☆☆ "))
-            };
-
-            spans.push(Span::styled(
-                label,
-                Style::new().fg(fg).add_modifier(Modifier::BOLD),
-            ));
-            day += 1;
-        }
-        lines.push(Line::from(spans));
-        lines.push(Line::from(""));
-    }
+    let Some(html) = app.cal_html.get(&y) else {
+        let msg = if app.session.is_empty() {
+            "  The calendar is loaded from adventofcode.com — set your session cookie first (q, then S)."
+        } else {
+            "  Loading calendar…"
+        };
+        f.render_widget(
+            Paragraph::new(Span::styled(msg, Style::new().fg(Color::DarkGray))),
+            body,
+        );
+        return;
+    };
+    let mut lines = calendar::lines(html, next);
+    let stars = app.stars.get(&y);
 
     let total: u32 = stars
         .map(|m| m.values().map(|&v| v as u32).sum())
         .unwrap_or(0);
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
-        format!("  Total stars this year: {total}"),
+        format!("Total stars this year: {total}"),
         Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD),
     )));
 
     let h = body.height as usize;
     let sc = app.cal_scroll.min(lines.len().saturating_sub(h));
-    let visible = lines.into_iter().skip(sc).take(h).collect::<Vec<_>>();
-
-    f.render_widget(
-        Paragraph::new(visible).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(format!(" {y}  ·  j/k scroll  ·  q back ")),
-        ),
-        body,
-    );
+    let visible: Vec<Line> = lines.into_iter().skip(sc).take(h).collect();
+    f.render_widget(Paragraph::new(visible), body);
 }

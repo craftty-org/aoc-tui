@@ -10,6 +10,7 @@ use chrono::{Datelike, Local, TimeZone};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::widgets::ListState;
 
+use crate::calendar;
 use crate::clipboard;
 use crate::config::Config;
 use crate::http::{self, extract, parse_stars};
@@ -86,7 +87,7 @@ impl RunResult {
 }
 
 pub enum Msg {
-    Stars(i32, Result<HashMap<u32, u8>, String>),
+    Stars(i32, Result<(HashMap<u32, u8>, Option<String>), String>),
     Puzzle(i32, u32, Result<String, String>),
     Input(i32, u32, Result<String, String>),
     Run(Result<RunResult, String>),
@@ -165,6 +166,7 @@ pub struct App {
     pub quit: bool,
     pub page: usize,
     pub cal_scroll: usize,
+    pub cal_html: HashMap<i32, String>,
 }
 
 impl App {
@@ -214,6 +216,7 @@ impl App {
             quit: false,
             page: 10,
             cal_scroll: 0,
+            cal_html: HashMap::new(),
         };
         app.ensure_stars();
         app
@@ -248,7 +251,7 @@ impl App {
         let (tx, s) = (self.tx.clone(), self.session.clone());
         thread::spawn(move || {
             let r = http::http_get(&format!("https://adventofcode.com/{y}"), &s)
-                .map(|h| parse_stars(&h));
+                .map(|h| (parse_stars(&h), calendar::extract(&h)));
             let _ = tx.send(Msg::Stars(y, r));
         });
     }
@@ -276,8 +279,16 @@ impl App {
     pub fn on_msg(&mut self, m: Msg) {
         match m {
             Msg::Stars(y, r) => match r {
-                Ok(map) => {
+                Ok((map, cal)) => {
                     self.stars.insert(y, map);
+                    if let Some(c) = cal {
+                        let _ = fs::create_dir_all(self.cfg.day_dir(y, 1).parent().unwrap());
+                        let _ = fs::write(self.cfg.calendar_file(y), &c);
+                        self.cal_html.insert(y, c);
+                    } else {
+                        self.stars_req.remove(&y);
+                        self.status = format!("Couldn't load calendar for {y}");
+                    }
                 }
                 Err(e) => {
                     self.stars_req.remove(&y);
@@ -564,6 +575,12 @@ impl App {
             KeyCode::Char('c') | KeyCode::Char('C') => {
                 self.cal_scroll = 0;
                 self.ensure_stars();
+                let y = self.year();
+                if !self.cal_html.contains_key(&y) {
+                    if let Ok(c) = fs::read_to_string(self.cfg.calendar_file(y)) {
+                        self.cal_html.insert(y, c);
+                    }
+                }
                 self.mode = Mode::Calendar;
             }
             KeyCode::Char('Y') => {
