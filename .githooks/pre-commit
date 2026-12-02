@@ -1,0 +1,58 @@
+#!/bin/sh
+set -e
+
+# Ensure the script runs from the repository root
+cd "$(git rev-parse --show-toplevel)"
+
+# Staged (added/copied/modified) files, NUL-separated so odd filenames are safe
+STAGED=$(mktemp)
+trap 'rm -f "$STAGED"' EXIT
+git diff --cached --name-only -z --diff-filter=ACM >"$STAGED"
+
+# Always: typos
+echo "Checking for typos..."
+typos
+
+# Rust: only if Rust sources or Cargo manifests changed
+# (Cargo.toml/Cargo.lock are included because dependency changes can
+# introduce clippy/cargo warnings; drop them from the pattern if unwanted)
+if tr '\0' '\n' <"$STAGED" | grep -Eq '(\.rs|(^|/)Cargo\.(toml|lock))$'; then
+  echo "Formatting Rust code (Workspace)..."
+  # --all automatically formats the main binary and all workspace crates
+  cargo fmt --all
+
+  # Re-stage the staged Rust files so the formatting is included in the commit
+  tr '\0' '\n' <"$STAGED" | grep '\.rs$' | tr '\n' '\0' | xargs -0 -r git add || true
+
+  echo "Running Clippy (Workspace)..."
+  # Fail the commit if there are any warnings
+  cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  # cargo may have updated Cargo.lock while running; include it in this commit
+  if git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1 &&
+    ! git diff --quiet -- Cargo.lock; then
+    echo "Cargo.lock changed, staging it..."
+    git add Cargo.lock
+  fi
+else
+  echo "No Rust changes, skipping fmt and clippy."
+fi
+
+# Markdown: only staged .md files (ignoring target/ and CHANGELOG.md)
+MD_FILES=$(mktemp)
+trap 'rm -f "$STAGED" "$MD_FILES"' EXIT
+tr '\0' '\n' <"$STAGED" |
+  grep -E '\.md$' |
+  grep -Ev '(^|/)(target/|CHANGELOG\.md$)' |
+  tr '\n' '\0' >"$MD_FILES" || true
+
+if [ -s "$MD_FILES" ]; then
+  echo "Fixing staged markdown files..."
+  xargs -0 rumdl check --fix <"$MD_FILES"
+  # Re-stage the fixed files so they make it into the commit
+  xargs -0 git add <"$MD_FILES"
+else
+  echo "No markdown changes, skipping rumdl."
+fi
+
+exit 0

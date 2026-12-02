@@ -1,0 +1,6 @@
+[default.extend-words]
+ratatui = "ratatui"
+nd = "nd"
+
+[files]
+extend-exclude = ["CHANGELOG.md"]
