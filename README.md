@@ -193,9 +193,17 @@ beta testers, and the sponsors who keep it running and free for everyone.
 `aoc-tui` is an unofficial, fan-made client. It is not affiliated with or
 endorsed by Advent of Code. It only fetches your own puzzle text and inputs from
 adventofcode.com using your personal session cookie. It does not bundle, store
-in the repo, or redistribute any puzzle content. Please follow the
-[AoC automation guidelines](https://www.reddit.com/r/adventofcode/wiki/faqs/automation)
-and don't commit your puzzle inputs to public repos.
+in the repo, or redistribute any puzzle content. This tool follows the
+[AoC automation guidelines](https://old.reddit.com/r/adventofcode/wiki/faqs/automation):
+
+- **Cache inputs** – personal inputs are written to `input.txt` on first
+  download and reused thereafter. Puzzle/calendar HTML is also cached on disk.
+- **Throttle requests** – every outbound HTTP call is spaced at least 2 seconds
+  apart.
+- **User-Agent** – every request sends
+  `User-Agent: aoc-tui (rust) personal use`.
+
+Please don't commit your puzzle inputs to public repos.
 
 If you enjoy AoC, consider supporting it at <https://adventofcode.com/support>.
 

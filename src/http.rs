@@ -1,8 +1,16 @@
 use std::collections::HashMap;
+use std::sync::Mutex;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use regex::Regex;
 
-pub const UA: &str = "aoc-tui (rust) personal use";
+pub const UA: &str = "aoc-tui (rust) personal use (https://github.com/craftty-org/aoc-tui)";
+
+/// Minimum gap between outbound requests (AoC automation guidelines).
+const MIN_GAP: Duration = Duration::from_secs(2);
+
+static LAST_REQ: Mutex<Option<Instant>> = Mutex::new(None);
 
 fn err_str(e: ureq::Error) -> String {
     match e {
@@ -11,7 +19,34 @@ fn err_str(e: ureq::Error) -> String {
     }
 }
 
+/// Wait until MIN_GAP has passed since the previous request, then mark the
+/// start of this one. The returned guard must be held until the HTTP call has
+/// been issued so concurrent callers cannot slip through.
+fn rate_limit() -> std::sync::MutexGuard<'static, Option<Instant>> {
+    let mut last = LAST_REQ.lock().unwrap();
+    if let Some(t) = *last {
+        let elapsed = t.elapsed();
+        if elapsed < MIN_GAP {
+            // Drop the lock while sleeping so other work isn't blocked longer
+            // than necessary, then re-acquire and re-check.
+            drop(last);
+            thread::sleep(MIN_GAP - elapsed);
+            last = LAST_REQ.lock().unwrap();
+            // Another thread may have run while we slept; enforce the gap again.
+            if let Some(t) = *last {
+                let elapsed = t.elapsed();
+                if elapsed < MIN_GAP {
+                    thread::sleep(MIN_GAP - elapsed);
+                }
+            }
+        }
+    }
+    *last = Some(Instant::now());
+    last
+}
+
 pub fn http_get(url: &str, session: &str) -> Result<String, String> {
+    let _guard = rate_limit();
     let mut req = ureq::get(url).header("User-Agent", UA);
     if !session.is_empty() {
         req = req.header("Cookie", format!("session={session}"));
@@ -27,6 +62,7 @@ pub fn http_submit(
     answer: &str,
     session: &str,
 ) -> Result<String, String> {
+    let _guard = rate_limit();
     let url = format!("https://adventofcode.com/{year}/day/{day}/answer");
     let lvl = level.to_string();
     let mut resp = ureq::post(&url)
