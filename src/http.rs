@@ -1,8 +1,27 @@
 use std::collections::HashMap;
+use std::sync::Mutex;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use regex::Regex;
 
 pub const UA: &str = "aoc-tui (rust) personal use";
+
+/// Minimum gap between outbound requests (AoC automation guidelines).
+const MIN_GAP: Duration = Duration::from_secs(2);
+
+static LAST_REQ: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn throttle() {
+    let mut last = LAST_REQ.lock().unwrap();
+    if let Some(t) = *last {
+        let elapsed = t.elapsed();
+        if elapsed < MIN_GAP {
+            thread::sleep(MIN_GAP - elapsed);
+        }
+    }
+    *last = Some(Instant::now());
+}
 
 fn err_str(e: ureq::Error) -> String {
     match e {
@@ -12,6 +31,7 @@ fn err_str(e: ureq::Error) -> String {
 }
 
 pub fn http_get(url: &str, session: &str) -> Result<String, String> {
+    throttle();
     let mut req = ureq::get(url).header("User-Agent", UA);
     if !session.is_empty() {
         req = req.header("Cookie", format!("session={session}"));
@@ -27,6 +47,7 @@ pub fn http_submit(
     answer: &str,
     session: &str,
 ) -> Result<String, String> {
+    throttle();
     let url = format!("https://adventofcode.com/{year}/day/{day}/answer");
     let lvl = level.to_string();
     let mut resp = ureq::post(&url)
