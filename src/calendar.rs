@@ -10,11 +10,9 @@ use regex::Regex;
 
 use crate::render::decode;
 
-/// Rows of art per puzzle day; the label sits on the second row of each block.
-const ROWS_PER_DAY: usize = 4;
-/// Column where a day label is padded to when the page didn't include one.
-const LABEL_COL: usize = 52;
 const BROWN: Color = Color::Rgb(158, 120, 100);
+/// Colour for days that have no stars yet (unlocked-but-unsolved or locked).
+const DIM: Color = Color::DarkGray;
 
 /// Pulls the calendar markup out of a year page, without the animated trains
 /// and lift (absolutely positioned by the site's CSS, so they can't be drawn here).
@@ -109,11 +107,28 @@ fn class_style(base: Style, cls: &str) -> Style {
     st
 }
 
+fn has_class(cls: &str, name: &str) -> bool {
+    cls.split_whitespace().any(|c| c == name)
+}
+
+/// `calendar-day8` style classes (a day that isn't unlocked yet).
+fn is_day_class(cls: &str) -> bool {
+    cls.split_whitespace().any(|c| {
+        c.strip_prefix("calendar-day")
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+    })
+}
+
 /// Returns the styled lines and whether the page itself carried a countdown.
 fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
     let mut lines: Vec<Line<'static>> = vec![];
     let mut spans: Vec<Span<'static>> = vec![];
-    let mut stack = vec![Style::default()];
+    // (style, hidden, locked). `hidden` mirrors the site's CSS, which hides the
+    // star marks of days that haven't earned them; `locked` is a day wrapped
+    // in a span instead of a link.
+    let mut stack: Vec<(Style, bool, bool)> = vec![(Style::default(), false, false)];
+    // Inside a day's <a>: (has >= 1 star, has 2 stars).
+    let mut anchor: Option<(bool, bool)> = None;
     let mut has_countdown = false;
     let mut rest = inner;
 
@@ -128,15 +143,33 @@ fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
             let Some(end) = t.find('>') else { break };
             let tag = &t[..end];
             rest = &t[end + 1..];
-            if tag == "/span" {
+            let name = tag.split_whitespace().next().unwrap_or("");
+            if name == "/span" {
                 if stack.len() > 1 {
                     stack.pop();
                 }
-            } else if tag.starts_with("span") {
+            } else if name == "span" {
                 let cls = attr(tag, "class");
                 has_countdown |= cls.contains("calendar-countdown");
-                let cur = *stack.last().unwrap();
-                stack.push(class_style(cur, cls));
+                let (cur, parent_hidden, parent_locked) = *stack.last().unwrap();
+                let locked = parent_locked || is_day_class(cls);
+                let (one, two) = match anchor {
+                    Some(a) => a,
+                    None if locked => (false, false),
+                    None => (true, true),
+                };
+                let hidden = parent_hidden
+                    || (has_class(cls, "calendar-mark-complete") && !one)
+                    || (has_class(cls, "calendar-mark-verycomplete") && !two);
+                stack.push((class_style(cur, cls), hidden, locked));
+            } else if name == "a" {
+                let cls = attr(tag, "class");
+                let label = attr(tag, "aria-label");
+                let two = has_class(cls, "calendar-verycomplete") || label.contains("two stars");
+                let one = two || has_class(cls, "calendar-complete") || label.contains("star");
+                anchor = Some((one, two));
+            } else if name == "/a" {
+                anchor = None;
             }
             continue;
         }
@@ -147,7 +180,16 @@ fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
             .find(|(_, c)| *c == '<')
             .map(|(i, _)| i)
             .unwrap_or(rest.len());
-        let style = *stack.last().unwrap();
+        let (mut style, hidden, locked) = *stack.last().unwrap();
+        if hidden {
+            rest = &rest[i..];
+            continue;
+        }
+        // Days without stars (unsolved or locked) are drawn dimmed, whatever
+        // colour the site's spans would give them.
+        if locked || anchor.is_some_and(|(one, _)| !one) {
+            style = Style::new().fg(DIM);
+        }
         for (n, seg) in decode(&rest[..i]).split('\n').enumerate() {
             if n > 0 {
                 lines.push(Line::from(std::mem::take(&mut spans)));
@@ -174,21 +216,16 @@ fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
 
 /// The site's calendar as styled lines. If the page didn't include the
 /// countdown for the next puzzle (the site fills it in with JavaScript), add it
-/// on that day's label row.
+/// after that day's label, wherever the art places it.
 pub fn lines(inner: &str, next: Option<(u32, String)>) -> Vec<Line<'static>> {
     let (mut lines, has_countdown) = parse(inner);
     if let (false, Some((d, t))) = (has_countdown, next) {
-        let row = (d as usize - 1) * ROWS_PER_DAY + 1;
-        if let Some(l) = lines.get_mut(row) {
+        let label = d.to_string();
+        let row = lines.iter().position(|l| {
             let text: String = l.spans.iter().map(|s| s.content.as_ref()).collect();
-            if !text.chars().any(|c| c.is_ascii_digit()) {
-                let pad = LABEL_COL.saturating_sub(text.chars().count());
-                l.spans.push(Span::raw(" ".repeat(pad)));
-                l.spans.push(Span::styled(
-                    format!("{d:>2}"),
-                    Style::new().fg(Color::DarkGray),
-                ));
-            }
+            text.split_whitespace().last() == Some(label.as_str())
+        });
+        if let Some(l) = row.and_then(|r| lines.get_mut(r)) {
             l.spans
                 .push(Span::styled(format!(" {t}"), Style::new().fg(Color::Gray)));
         }
