@@ -241,8 +241,9 @@ pub fn lines(inner: &str, next: Option<(u32, String)>) -> Vec<Line<'static>> {
             // AoC sometimes omits the numeric label on the locked next puzzle
             // (e.g. only the empty countdown span was there, which we stripped).
             // Insert both the day label and the countdown so it still shows.
+            // Label uses DIM to match locked-day dimming; countdown stays Gray.
             lines.push(Line::from(vec![
-                Span::styled(format!(" {label}"), Style::new().fg(Color::Gray)),
+                Span::styled(format!(" {label}"), Style::new().fg(DIM)),
                 countdown,
             ]));
         }
