@@ -111,7 +111,10 @@ fn has_class(cls: &str, name: &str) -> bool {
     cls.split_whitespace().any(|c| c == name)
 }
 
-/// `calendar-day8` style classes (a day that isn't unlocked yet).
+/// True when `cls` is a `calendar-dayN` day-wrapper class (N = day number).
+/// On the site this class appears on both unlocked `<a class="calendar-dayN">`
+/// and locked `<span class="calendar-dayN">` wrappers; callers must only treat
+/// it as locked when it is on a span (see parse).
 fn is_day_class(cls: &str) -> bool {
     cls.split_whitespace().any(|c| {
         c.strip_prefix("calendar-day")
@@ -152,7 +155,11 @@ fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
                 let cls = attr(tag, "class");
                 has_countdown |= cls.contains("calendar-countdown");
                 let (cur, parent_hidden, parent_locked) = *stack.last().unwrap();
-                let locked = parent_locked || is_day_class(cls);
+                // Locked days are the ones wrapped in a span, not a link.
+                // `calendar-dayN` on a span is that locked wrapper; the same
+                // class on an <a> (handled below) means the day is unlocked.
+                // Never treat a span inside an open day link as locked.
+                let locked = parent_locked || (anchor.is_none() && is_day_class(cls));
                 let (one, two) = match anchor {
                     Some(a) => a,
                     None if locked => (false, false),
@@ -167,6 +174,7 @@ fn parse(inner: &str) -> (Vec<Line<'static>>, bool) {
                 let label = attr(tag, "aria-label");
                 let two = has_class(cls, "calendar-verycomplete") || label.contains("two stars");
                 let one = two || has_class(cls, "calendar-complete") || label.contains("star");
+                // Entering a day link: this day is unlocked (possibly unsolved).
                 anchor = Some((one, two));
             } else if name == "/a" {
                 anchor = None;
@@ -225,9 +233,18 @@ pub fn lines(inner: &str, next: Option<(u32, String)>) -> Vec<Line<'static>> {
             let text: String = l.spans.iter().map(|s| s.content.as_ref()).collect();
             text.split_whitespace().last() == Some(label.as_str())
         });
+        let countdown = Span::styled(format!(" {t}"), Style::new().fg(Color::Gray));
         if let Some(l) = row.and_then(|r| lines.get_mut(r)) {
-            l.spans
-                .push(Span::styled(format!(" {t}"), Style::new().fg(Color::Gray)));
+            // Label is present — append the countdown after it.
+            l.spans.push(countdown);
+        } else {
+            // AoC sometimes omits the numeric label on the locked next puzzle
+            // (e.g. only the empty countdown span was there, which we stripped).
+            // Insert both the day label and the countdown so it still shows.
+            lines.push(Line::from(vec![
+                Span::styled(format!(" {label}"), Style::new().fg(Color::Gray)),
+                countdown,
+            ]));
         }
     }
     lines
