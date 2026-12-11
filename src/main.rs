@@ -3,6 +3,7 @@ mod calendar;
 mod clipboard;
 mod config;
 mod http;
+mod leaderboard;
 mod logo;
 mod render;
 mod ui;

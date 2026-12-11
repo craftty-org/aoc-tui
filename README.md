@@ -27,6 +27,7 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
 - Multiple language presets (D, C, C++, Rust, Python) + custom
 - Config and session stored under `~/.config/aoc/`
 - Calendar
+- Private leaderboard viewer (`B`)
 
 ## Requirements
 
@@ -108,6 +109,7 @@ cmd = odin run {file}
 | S          | Set session cookie    |
 | q / Esc    | Quit                  |
 | c          | Display Calendar      |
+| B          | Private leaderboard   |
 
 ### Day view
 
@@ -124,6 +126,7 @@ cmd = odin run {file}
 | 1 / 2        | Submit part 1 / part 2                            |
 | y            | Copy current tab to clipboard                     |
 | Y            | Share your progress (Gives copy-pasteable message)|
+| B            | Private leaderboard                               |
 | R            | Refresh puzzle + stars                            |
 | [ / ]        | Previous / next day                               |
 | L            | Language picker                                   |

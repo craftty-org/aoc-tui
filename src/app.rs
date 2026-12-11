@@ -14,6 +14,7 @@ use crate::calendar;
 use crate::clipboard;
 use crate::config::Config;
 use crate::http::{self, extract, parse_stars};
+use crate::leaderboard;
 use crate::render;
 
 #[derive(PartialEq, Clone, Copy)]
@@ -92,6 +93,7 @@ pub enum Msg {
     Input(i32, u32, Result<String, String>),
     Run(Result<RunResult, String>),
     Submit(i32, u32, Result<String, String>),
+    Leaderboard(i32, Result<String, String>),
 }
 
 pub fn days_in(year: i32) -> u32 {
@@ -132,6 +134,7 @@ ACTIONS
   L              Language picker
   S              Set session cookie
   c              Advent calendar
+  B              Private leaderboard
   ?              This help
 
 POPUP
@@ -268,6 +271,19 @@ impl App {
         });
     }
 
+    fn start_leaderboard(&mut self, y: i32) {
+        if self.session.is_empty() {
+            self.status = "Need a session cookie to load the leaderboard — press S".into();
+            return;
+        }
+        self.status = format!("Loading {y} private leaderboard…");
+        let (tx, s) = (self.tx.clone(), self.session.clone());
+        thread::spawn(move || {
+            let r = leaderboard::fetch(y, &s);
+            let _ = tx.send(Msg::Leaderboard(y, r));
+        });
+    }
+
     pub fn on_msg(&mut self, m: Msg) {
         match m {
             Msg::Stars(y, r) => match r {
@@ -352,6 +368,13 @@ impl App {
                     }
                 }
                 Err(e) => self.status = format!("Submit failed: {e}"),
+            },
+            Msg::Leaderboard(y, r) => match r {
+                Ok(text) => {
+                    self.status = format!("Leaderboard {y} loaded");
+                    self.mode = Mode::Popup { text, scroll: 0 };
+                }
+                Err(e) => self.status = format!("Leaderboard failed: {e}"),
             },
         }
     }
@@ -536,6 +559,10 @@ impl App {
         match k.code {
             KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
             KeyCode::Char('L') => self.open_lang(),
+            KeyCode::Char('B') => {
+                let y = self.year();
+                self.start_leaderboard(y);
+            }
             KeyCode::Up | KeyCode::Char('k') => self.move_sel(-1),
             KeyCode::Down | KeyCode::Char('j') => self.move_sel(1),
             KeyCode::PageUp => self.move_sel(-5),
@@ -642,6 +669,14 @@ impl App {
             }
             KeyCode::Char('L') => self.open_lang(),
             KeyCode::Char('r') => self.start_run(),
+            KeyCode::Char('B') => {
+                let y = self
+                    .view
+                    .as_ref()
+                    .map(|v| v.year)
+                    .unwrap_or_else(|| self.year());
+                self.start_leaderboard(y);
+            }
             KeyCode::Char('1') => self.start_submit(1),
             KeyCode::Char('2') => self.start_submit(2),
             KeyCode::Char('S') => {
