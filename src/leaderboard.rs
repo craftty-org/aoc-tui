@@ -19,13 +19,22 @@ fn board_ids(html: &str) -> Vec<String> {
     ids
 }
 
+/// True when the page is the leaderboard page and not, say, a login page
+/// reached via redirect after the session cookie expired.
+fn looks_like_board_page(html: &str) -> bool {
+    html.contains("Private Leaderboard") && !html.contains("/auth/login")
+}
+
 /// One board's page as plain text: one line per participant row.
 fn board_text(html: &str) -> String {
     let row = Regex::new(r#"(?s)<div class="privboard-row">(.*?)</div>"#).unwrap();
     let tag = Regex::new(r"<[^>]+>").unwrap();
     let rows: Vec<String> = row
         .captures_iter(html)
-        .map(|c| decode(&tag.replace_all(&c[1], "")).trim().to_string())
+        .map(|c| {
+            let text = decode(&tag.replace_all(&c[1], " "));
+            text.split_whitespace().collect::<Vec<_>>().join(" ")
+        })
         .filter(|r| !r.is_empty())
         .collect();
     if rows.is_empty() {
@@ -42,6 +51,9 @@ pub fn fetch(year: i32, session: &str) -> Result<String, String> {
     let list = http_get(&base, session)?;
     let ids = board_ids(&list);
     if ids.is_empty() {
+        if !looks_like_board_page(&list) {
+            return Err("unexpected page (session cookie expired? press S to set it again)".into());
+        }
         return Ok(format!(
             "Advent of Code {year} – private leaderboards\n\n\
              You haven't joined any private leaderboards for {year}.\n\
@@ -53,14 +65,13 @@ pub fn fetch(year: i32, session: &str) -> Result<String, String> {
         .take(MAX_BOARDS)
         .map(|id| {
             let url = format!("{base}/view/{id}");
-            http_get(&url, session).map(|html| {
-                format!(
-                    "Private leaderboard {id} — {year}\n{url}\n\n{}",
-                    board_text(&html)
-                )
-            })
+            let body = match http_get(&url, session) {
+                Ok(html) => board_text(&html),
+                Err(e) => format!("(couldn't load this board: {e})"),
+            };
+            format!("Private leaderboard {id} — {year}\n{url}\n\n{body}")
         })
-        .collect::<Result<_, _>>()?;
+        .collect();
     if ids.len() > MAX_BOARDS {
         out.push(format!(
             "(+{} more boards not shown)",

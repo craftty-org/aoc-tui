@@ -17,6 +17,9 @@ use crate::http::{self, extract, parse_stars};
 use crate::leaderboard;
 use crate::render;
 
+/// How long a fetched leaderboard is reused before `B` hits the site again.
+const LB_TTL: Duration = Duration::from_secs(15 * 60);
+
 #[derive(PartialEq, Clone, Copy)]
 pub enum Pane {
     Years,
@@ -166,6 +169,8 @@ pub struct App {
     pub page: usize,
     pub cal_scroll: usize,
     pub cal_html: HashMap<i32, String>,
+    pub lb_loading: HashSet<i32>,
+    pub lb_cache: HashMap<i32, (Instant, String)>,
 }
 
 impl App {
@@ -212,6 +217,8 @@ impl App {
             page: 10,
             cal_scroll: 0,
             cal_html: HashMap::new(),
+            lb_loading: HashSet::new(),
+            lb_cache: HashMap::new(),
         };
         app.ensure_stars();
         app
@@ -274,6 +281,19 @@ impl App {
     fn start_leaderboard(&mut self, y: i32) {
         if self.session.is_empty() {
             self.status = "Need a session cookie to load the leaderboard — press S".into();
+            return;
+        }
+        if let Some((t, text)) = self.lb_cache.get(&y)
+            && t.elapsed() < LB_TTL
+        {
+            let mins = t.elapsed().as_secs() / 60;
+            let text = format!("{text}\n\n(cached {mins} min ago; refreshes after 15 min)");
+            self.status = format!("Leaderboard {y} (cached)");
+            self.mode = Mode::Popup { text, scroll: 0 };
+            return;
+        }
+        if !self.lb_loading.insert(y) {
+            self.status = format!("Leaderboard {y} is already loading…");
             return;
         }
         self.status = format!("Loading {y} private leaderboard…");
@@ -369,13 +389,21 @@ impl App {
                 }
                 Err(e) => self.status = format!("Submit failed: {e}"),
             },
-            Msg::Leaderboard(y, r) => match r {
-                Ok(text) => {
-                    self.status = format!("Leaderboard {y} loaded");
-                    self.mode = Mode::Popup { text, scroll: 0 };
+            Msg::Leaderboard(y, r) => {
+                self.lb_loading.remove(&y);
+                match r {
+                    Ok(text) => {
+                        self.lb_cache.insert(y, (Instant::now(), text.clone()));
+                        if matches!(self.mode, Mode::Normal) {
+                            self.status = format!("Leaderboard {y} loaded");
+                            self.mode = Mode::Popup { text, scroll: 0 };
+                        } else {
+                            self.status = format!("Leaderboard {y} ready — press B to view");
+                        }
+                    }
+                    Err(e) => self.status = format!("Leaderboard failed: {e}"),
                 }
-                Err(e) => self.status = format!("Leaderboard failed: {e}"),
-            },
+            }
         }
     }
 

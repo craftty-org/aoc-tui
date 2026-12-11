@@ -70,9 +70,9 @@ pub fn ui(f: &mut Frame, app: &mut App) {
     }
 
     let hints = if app.view.is_some() {
-        "q back · ? help · y copy · Y share · B board · e edit · r run · 1/2 submit · p/i/o tabs"
+        "q back · ? help · y copy · B board · e edit · r run · 1/2 submit · p/i/o tabs"
     } else {
-        "↑↓ move · ←→/Tab panes · Enter open · c calendar · B board · Y share · ? help · q quit"
+        "↑↓ move · ←→/Tab panes · Enter open · c calendar · B board · ? help · q quit"
     };
     f.render_widget(
         Paragraph::new(vec![
