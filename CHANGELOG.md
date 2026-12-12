@@ -1,5 +1,63 @@
 
-## 0.6.0 - 2026-12-02
+## v0.7.0 - 2026-12-12
+
+
+
+
+
+
+
+### :rocket: New features
+
+- **(stats)** Added global stats
+
+- **(leaderboard)** Add private leaderboard
+
+
+
+
+
+
+### :bug: Bug fixes
+
+- **(leaderboard)** Distinguish part-1-only stars and restore footer hints"
+
+- **(leaderboard)** Isolate cache per session and skip caching failed boards
+
+- **(calendar)** Keep countdown when day label is missing
+
+- **(calendar)** Restore countdown fallback and lock only non-linked day spans
+
+- **(countdown)** Bring back the countdown for next puzzle
+
+- **(throttle)** Time-stamping issue
+
+- **(throttling_ua)** Fixed throttling and user agent
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### :hammer: Build
+
+- **(yanked)** Updated from a yanked version [skip ci]
+
+
+
+## v0.6.0 - 2026-12-02
 
 
 
@@ -27,6 +85,8 @@
 
 
 ### :bug: Bug fixes
+
+- **(trigger)** Trigger Build
 
 - **(calendar)** Calendar update for east timezones
 
