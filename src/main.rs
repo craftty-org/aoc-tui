@@ -6,6 +6,7 @@ mod http;
 mod leaderboard;
 mod logo;
 mod render;
+mod stats;
 mod ui;
 
 use std::io;

@@ -28,6 +28,7 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
 - Config and session stored under `~/.config/aoc/`
 - Calendar
 - Private leaderboard viewer (`B`)
+- Global stats viewer (`T`)
 
 ## Requirements
 
@@ -110,6 +111,7 @@ cmd = odin run {file}
 | q / Esc    | Quit                  |
 | c          | Display Calendar      |
 | B          | Private leaderboard   |
+| T          | Global stats          |
 
 ### Day view
 
@@ -127,6 +129,7 @@ cmd = odin run {file}
 | y            | Copy current tab to clipboard                     |
 | Y            | Share your progress (Gives copy-pasteable message)|
 | B            | Private leaderboard                               |
+| T            | Global stats                                      |
 | R            | Refresh puzzle + stars                            |
 | [ / ]        | Previous / next day                               |
 | L            | Language picker                                   |

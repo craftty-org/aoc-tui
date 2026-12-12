@@ -22,6 +22,30 @@ fn centered(area: Rect, pw: u16, ph: u16) -> Rect {
     )
 }
 
+/// Colours the ★ / ☆ glyphs: gold for solved, dim for unsolved.
+fn star_line(l: &str) -> Line<'static> {
+    let mut spans: Vec<Span<'static>> = vec![];
+    let mut buf = String::new();
+    for c in l.chars() {
+        let color = match c {
+            '★' => Color::Yellow,
+            '☆' => Color::DarkGray,
+            _ => {
+                buf.push(c);
+                continue;
+            }
+        };
+        if !buf.is_empty() {
+            spans.push(Span::raw(std::mem::take(&mut buf)));
+        }
+        spans.push(Span::styled(c.to_string(), Style::new().fg(color)));
+    }
+    if !buf.is_empty() {
+        spans.push(Span::raw(buf));
+    }
+    Line::from(spans)
+}
+
 pub fn ui(f: &mut Frame, app: &mut App) {
     if matches!(app.mode, Mode::Splash(_)) {
         draw_splash(f, f.area());
@@ -70,9 +94,9 @@ pub fn ui(f: &mut Frame, app: &mut App) {
     }
 
     let hints = if app.view.is_some() {
-        "q back · ? help · y copy · B board · e edit · r run · 1/2 submit · p/i/o tabs"
+        "q back · ? help · y copy · B board · T stats · e edit · r run · 1/2 submit · p/i/o tabs"
     } else {
-        "↑↓ move · ←→/Tab panes · Enter open · c calendar · B board · ? help · q quit"
+        "↑↓ move · ←→/Tab panes · Enter open · c calendar · B board · T stats · ? help · q quit"
     };
     f.render_widget(
         Paragraph::new(vec![
@@ -127,7 +151,7 @@ pub fn ui(f: &mut Frame, app: &mut App) {
         Mode::Popup { text, scroll } => {
             let r = centered(f.area(), 85, 70);
             f.render_widget(Clear, r);
-            let lines: Vec<Line> = text.lines().map(|l| Line::from(l.to_string())).collect();
+            let lines: Vec<Line> = text.lines().map(star_line).collect();
             let total = lines.len();
             let h = r.height.saturating_sub(2) as usize;
             let sc = (*scroll).min(total.saturating_sub(h));

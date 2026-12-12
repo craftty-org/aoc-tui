@@ -16,9 +16,12 @@ use crate::config::Config;
 use crate::http::{self, extract, parse_stars};
 use crate::leaderboard;
 use crate::render;
+use crate::stats;
 
 /// How long a fetched leaderboard is reused before `B` hits the site again.
 const LB_TTL: Duration = Duration::from_secs(15 * 60);
+/// How long fetched stats are reused before `T` hits the site again.
+const STATS_TTL: Duration = Duration::from_secs(30 * 60);
 
 #[derive(PartialEq, Clone, Copy)]
 pub enum Pane {
@@ -97,6 +100,7 @@ pub enum Msg {
     Run(Result<RunResult, String>),
     Submit(i32, u32, Result<String, String>),
     Leaderboard(i32, u64, Result<(String, bool), String>),
+    Stats(i32, Result<String, String>),
 }
 
 pub fn days_in(year: i32) -> u32 {
@@ -138,6 +142,7 @@ ACTIONS
   S              Set session cookie
   c              Advent calendar
   B              Private leaderboard
+  T              Global stats
   ?              This help
 
 POPUP
@@ -172,6 +177,8 @@ pub struct App {
     pub lb_loading: HashSet<i32>,
     pub lb_cache: HashMap<i32, (Instant, String)>,
     pub lb_gen: u64,
+    pub stats_loading: HashSet<i32>,
+    pub stats_cache: HashMap<i32, (Instant, String)>,
 }
 
 impl App {
@@ -221,6 +228,8 @@ impl App {
             lb_loading: HashSet::new(),
             lb_cache: HashMap::new(),
             lb_gen: 0,
+            stats_loading: HashSet::new(),
+            stats_cache: HashMap::new(),
         };
         app.ensure_stars();
         app
@@ -304,6 +313,32 @@ impl App {
         thread::spawn(move || {
             let r = leaderboard::fetch(y, &s);
             let _ = tx.send(Msg::Leaderboard(y, gen_id, r));
+        });
+    }
+
+    fn start_stats(&mut self, y: i32) {
+        if !self.started(y) {
+            self.status = format!("Advent of Code {y} hasn't started yet. {}", opens_text(y));
+            return;
+        }
+        if let Some((t, text)) = self.stats_cache.get(&y)
+            && t.elapsed() < STATS_TTL
+        {
+            let mins = t.elapsed().as_secs() / 60;
+            let text = format!("{text}\n\n(cached {mins} min ago; refreshes after 30 min)");
+            self.status = format!("Stats {y} (cached)");
+            self.mode = Mode::Popup { text, scroll: 0 };
+            return;
+        }
+        if !self.stats_loading.insert(y) {
+            self.status = format!("Stats {y} is already loading…");
+            return;
+        }
+        self.status = format!("Loading {y} stats…");
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let r = stats::fetch(y);
+            let _ = tx.send(Msg::Stats(y, r));
         });
     }
 
@@ -414,6 +449,29 @@ impl App {
                         }
                     }
                     Err(e) => self.status = format!("Leaderboard failed: {e}"),
+                }
+            }
+            Msg::Stats(y, r) => {
+                self.stats_loading.remove(&y);
+                match r {
+                    Ok(text) => {
+                        let _ = fs::create_dir_all(self.cfg.root.join(y.to_string()));
+                        let _ = fs::write(self.cfg.stats_file(y), &text);
+                        self.stats_cache.insert(y, (Instant::now(), text.clone()));
+                        if matches!(self.mode, Mode::Normal) {
+                            self.status = format!("Stats {y} loaded");
+                            self.mode = Mode::Popup { text, scroll: 0 };
+                        } else {
+                            self.status = format!("Stats {y} ready — press T to view");
+                        }
+                    }
+                    Err(e) => match fs::read_to_string(self.cfg.stats_file(y)) {
+                        Ok(text) if matches!(self.mode, Mode::Normal) => {
+                            self.status = format!("Stats failed ({e}) — showing saved copy");
+                            self.mode = Mode::Popup { text, scroll: 0 };
+                        }
+                        _ => self.status = format!("Stats failed: {e}"),
+                    },
                 }
             }
         }
@@ -603,6 +661,10 @@ impl App {
                 let y = self.year();
                 self.start_leaderboard(y);
             }
+            KeyCode::Char('T') => {
+                let y = self.year();
+                self.start_stats(y);
+            }
             KeyCode::Up | KeyCode::Char('k') => self.move_sel(-1),
             KeyCode::Down | KeyCode::Char('j') => self.move_sel(1),
             KeyCode::PageUp => self.move_sel(-5),
@@ -716,6 +778,14 @@ impl App {
                     .map(|v| v.year)
                     .unwrap_or_else(|| self.year());
                 self.start_leaderboard(y);
+            }
+            KeyCode::Char('T') => {
+                let y = self
+                    .view
+                    .as_ref()
+                    .map(|v| v.year)
+                    .unwrap_or_else(|| self.year());
+                self.start_stats(y);
             }
             KeyCode::Char('1') => self.start_submit(1),
             KeyCode::Char('2') => self.start_submit(2),
