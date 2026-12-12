@@ -192,6 +192,10 @@ impl Config {
         self.root.join(year.to_string()).join("calendar.html")
     }
 
+    pub fn stats_file(&self, year: i32) -> PathBuf {
+        self.root.join(year.to_string()).join("stats.txt")
+    }
+
     pub fn session_file(&self) -> PathBuf {
         self.root.join(".session")
     }

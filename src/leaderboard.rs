@@ -29,10 +29,20 @@ fn looks_like_board_page(html: &str) -> bool {
 fn board_text(html: &str) -> String {
     let row = Regex::new(r#"(?s)<div class="privboard-row">(.*?)</div>"#).unwrap();
     let tag = Regex::new(r"<[^>]+>").unwrap();
+    let star = Regex::new(r#"<span class="privboard-star-(\w+)"[^>]*>([^<]*)</span>"#).unwrap();
     let rows: Vec<String> = row
         .captures_iter(html)
         .map(|c| {
-            let text = decode(&tag.replace_all(&c[1], " "));
+            // ★ both parts, ✶ part 1 only (silver), ☆ unsolved; coloured in the popup.
+            let marked = star.replace_all(&c[1], |s: &regex::Captures| {
+                let glyph = match &s[1] {
+                    "both" => "★",
+                    "firstonly" => "✶",
+                    _ => "☆",
+                };
+                glyph.repeat(s[2].matches('*').count().max(1))
+            });
+            let text = decode(&tag.replace_all(&marked, " "));
             text.split_whitespace().collect::<Vec<_>>().join(" ")
         })
         .filter(|r| !r.is_empty())

@@ -22,6 +22,31 @@ fn centered(area: Rect, pw: u16, ph: u16) -> Rect {
     )
 }
 
+/// Colours the ★ / ☆ glyphs: gold for solved, dim for unsolved.
+fn star_line(l: &str) -> Line<'static> {
+    let mut spans: Vec<Span<'static>> = vec![];
+    let mut buf = String::new();
+    for c in l.chars() {
+        let color = match c {
+            '★' => Color::Yellow,
+            '✶' => Color::Gray,
+            '☆' => Color::DarkGray,
+            _ => {
+                buf.push(c);
+                continue;
+            }
+        };
+        if !buf.is_empty() {
+            spans.push(Span::raw(std::mem::take(&mut buf)));
+        }
+        spans.push(Span::styled(c.to_string(), Style::new().fg(color)));
+    }
+    if !buf.is_empty() {
+        spans.push(Span::raw(buf));
+    }
+    Line::from(spans)
+}
+
 pub fn ui(f: &mut Frame, app: &mut App) {
     if matches!(app.mode, Mode::Splash(_)) {
         draw_splash(f, f.area());
@@ -127,7 +152,7 @@ pub fn ui(f: &mut Frame, app: &mut App) {
         Mode::Popup { text, scroll } => {
             let r = centered(f.area(), 85, 70);
             f.render_widget(Clear, r);
-            let lines: Vec<Line> = text.lines().map(|l| Line::from(l.to_string())).collect();
+            let lines: Vec<Line> = text.lines().map(star_line).collect();
             let total = lines.len();
             let h = r.height.saturating_sub(2) as usize;
             let sc = (*scroll).min(total.saturating_sub(h));
