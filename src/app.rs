@@ -96,7 +96,7 @@ pub enum Msg {
     Input(i32, u32, Result<String, String>),
     Run(Result<RunResult, String>),
     Submit(i32, u32, Result<String, String>),
-    Leaderboard(i32, Result<String, String>),
+    Leaderboard(i32, u64, Result<(String, bool), String>),
 }
 
 pub fn days_in(year: i32) -> u32 {
@@ -171,6 +171,7 @@ pub struct App {
     pub cal_html: HashMap<i32, String>,
     pub lb_loading: HashSet<i32>,
     pub lb_cache: HashMap<i32, (Instant, String)>,
+    pub lb_gen: u64,
 }
 
 impl App {
@@ -219,6 +220,7 @@ impl App {
             cal_html: HashMap::new(),
             lb_loading: HashSet::new(),
             lb_cache: HashMap::new(),
+            lb_gen: 0,
         };
         app.ensure_stars();
         app
@@ -298,9 +300,10 @@ impl App {
         }
         self.status = format!("Loading {y} private leaderboard…");
         let (tx, s) = (self.tx.clone(), self.session.clone());
+        let gen_id = self.lb_gen;
         thread::spawn(move || {
             let r = leaderboard::fetch(y, &s);
-            let _ = tx.send(Msg::Leaderboard(y, r));
+            let _ = tx.send(Msg::Leaderboard(y, gen_id, r));
         });
     }
 
@@ -382,6 +385,7 @@ impl App {
                     let ok = text.contains("the right answer") && !text.contains("not the right");
                     self.mode = Mode::Popup { text, scroll: 0 };
                     if ok {
+                        self.lb_cache.remove(&y);
                         self.stars_req.remove(&y);
                         self.fetch_stars(y);
                         self.fetch_puzzle(y, d);
@@ -389,16 +393,24 @@ impl App {
                 }
                 Err(e) => self.status = format!("Submit failed: {e}"),
             },
-            Msg::Leaderboard(y, r) => {
+            Msg::Leaderboard(y, gen_id, r) => {
+                // Response from a previous session cookie: ignore it entirely.
+                if gen_id != self.lb_gen {
+                    return;
+                }
                 self.lb_loading.remove(&y);
                 match r {
-                    Ok(text) => {
-                        self.lb_cache.insert(y, (Instant::now(), text.clone()));
+                    Ok((text, complete)) => {
+                        if complete {
+                            self.lb_cache.insert(y, (Instant::now(), text.clone()));
+                        }
                         if matches!(self.mode, Mode::Normal) {
                             self.status = format!("Leaderboard {y} loaded");
                             self.mode = Mode::Popup { text, scroll: 0 };
-                        } else {
+                        } else if complete {
                             self.status = format!("Leaderboard {y} ready — press B to view");
+                        } else {
+                            self.status = format!("Leaderboard {y} had errors — press B to retry");
                         }
                     }
                     Err(e) => self.status = format!("Leaderboard failed: {e}"),
@@ -884,6 +896,9 @@ impl App {
                 let _ = fs::create_dir_all(&self.cfg.root);
                 let _ = fs::write(self.cfg.session_file(), &buf);
                 self.session = buf;
+                self.lb_gen += 1;
+                self.lb_cache.clear();
+                self.lb_loading.clear();
                 self.stars_req.clear();
                 self.ensure_stars();
                 self.status = "Session saved".into();

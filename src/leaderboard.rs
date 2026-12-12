@@ -45,8 +45,9 @@ fn board_text(html: &str) -> String {
 }
 
 /// Fetches the private leaderboards the session's user has joined for `year`
-/// and renders them as plain text.
-pub fn fetch(year: i32, session: &str) -> Result<String, String> {
+/// and renders them as plain text. The bool is false when any board failed to
+/// load, so callers can avoid caching a partial result.
+pub fn fetch(year: i32, session: &str) -> Result<(String, bool), String> {
     let base = format!("https://adventofcode.com/{year}/leaderboard/private");
     let list = http_get(&base, session)?;
     let ids = board_ids(&list);
@@ -54,29 +55,35 @@ pub fn fetch(year: i32, session: &str) -> Result<String, String> {
         if !looks_like_board_page(&list) {
             return Err("unexpected page (session cookie expired? press S to set it again)".into());
         }
-        return Ok(format!(
-            "Advent of Code {year} – private leaderboards\n\n\
-             You haven't joined any private leaderboards for {year}.\n\
-             Join or create one at:\n{base}"
+        return Ok((
+            format!(
+                "Advent of Code {year} – private leaderboards\n\n\
+                 You haven't joined any private leaderboards for {year}.\n\
+                 Join or create one at:\n{base}"
+            ),
+            true,
         ));
     }
-    let mut out: Vec<String> = ids
+    let (mut out, oks): (Vec<String>, Vec<bool>) = ids
         .iter()
         .take(MAX_BOARDS)
         .map(|id| {
             let url = format!("{base}/view/{id}");
-            let body = match http_get(&url, session) {
-                Ok(html) => board_text(&html),
-                Err(e) => format!("(couldn't load this board: {e})"),
+            let (body, ok) = match http_get(&url, session) {
+                Ok(html) => (board_text(&html), true),
+                Err(e) => (format!("(couldn't load this board: {e})"), false),
             };
-            format!("Private leaderboard {id} — {year}\n{url}\n\n{body}")
+            (
+                format!("Private leaderboard {id} — {year}\n{url}\n\n{body}"),
+                ok,
+            )
         })
-        .collect();
+        .unzip();
     if ids.len() > MAX_BOARDS {
         out.push(format!(
             "(+{} more boards not shown)",
             ids.len() - MAX_BOARDS
         ));
     }
-    Ok(out.join("\n\n"))
+    Ok((out.join("\n\n"), oks.iter().all(|&ok| ok)))
 }
