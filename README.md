@@ -40,6 +40,28 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
 
 ## Installation
 
+### AUR
+
+#### Build
+
+```bash
+# Using yay
+yay -S aoc-tui
+
+# Using paru
+paru -S aoc-tui
+```
+
+#### Pre-built binary
+
+```bash
+# Using yay
+yay -S aoc-tui-bin
+
+# Using paru
+paru -S aoc-tui-bin
+```
+
 ### Crates.io
 
 ```bash
