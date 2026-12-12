@@ -33,14 +33,14 @@ fn board_text(html: &str) -> String {
     let rows: Vec<String> = row
         .captures_iter(html)
         .map(|c| {
-            // Gold ★ for solved days, dim ☆ for unsolved ones (coloured in the popup).
+            // ★ both parts, ✶ part 1 only (silver), ☆ unsolved; coloured in the popup.
             let marked = star.replace_all(&c[1], |s: &regex::Captures| {
-                let glyph = if matches!(&s[1], "both" | "firstonly") {
-                    "★"
-                } else {
-                    "☆"
+                let glyph = match &s[1] {
+                    "both" => "★",
+                    "firstonly" => "✶",
+                    _ => "☆",
                 };
-                glyph.repeat(s[2].matches('*').count())
+                glyph.repeat(s[2].matches('*').count().max(1))
             });
             let text = decode(&tag.replace_all(&marked, " "));
             text.split_whitespace().collect::<Vec<_>>().join(" ")
