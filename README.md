@@ -209,6 +209,12 @@ git config core.hooksPath .githooks
 
 ![outputs](./assets/output.png)
 
+### Leaderboard and Global Stats
+
+![lb](./assets/leaderboard.png)
+
+![stats](./assets/stats.png)
+
 ### Acknowledgements
 
 [Advent of Code](https://adventofcode.com) is an annual Advent calendar of
