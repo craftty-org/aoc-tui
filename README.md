@@ -42,6 +42,8 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
 
 ### AUR
 
+[![AUR package](https://repology.org/badge/version-for-repo/aur/aoc-tui.svg)](https://repology.org/project/aoc-tui/versions)
+
 #### Build
 
 ```bash
@@ -60,6 +62,17 @@ yay -S aoc-tui-bin
 
 # Using paru
 paru -S aoc-tui-bin
+```
+
+### COPR
+
+[![Copr build status](https://copr.fedorainfracloud.org/coprs/vaishnavs/aoc-tui/package/aoc-tui/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/vaishnavs/aoc-tui/package/aoc-tui/)
+
+`aoc-tui` is now available in Fedora COPR repositories
+
+```bash
+sudo dnf copr enable vaishnavs/aoc-tui
+sudo dnf install aoc-tui
 ```
 
 ### Crates.io
