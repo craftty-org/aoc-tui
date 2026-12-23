@@ -8,7 +8,7 @@ A terminal UI for [Advent of Code](https://adventofcode.com).
 
 Browse years/days, view the puzzle text with basic HTML styling, download your
 personal input, edit a solution in your `$EDITOR`, run it, and submit answers —
-all from one TUI.
+all from one TUI. You can also solve elsewhere and just enter the answers.
 
 This is a modular Rust rewrite of the original single-file `rust-script`:
 
@@ -21,7 +21,7 @@ This is a modular Rust rewrite of the original single-file `rust-script`:
 - Personal input download (requires session cookie)
 - Edit solution in `$VISUAL` / `$EDITOR` (creates a template if missing)
 - Run the solution (stdin = input, stdout = answers)
-- Submit part 1 / part 2 answers
+- Submit part 1 / part 2 answers, from your code's output or typed/pasted in
 - Clipboard support for puzzle / input / output (`y`)
 - Share with a message.
 - Multiple language presets (D, C, C++, Rust, Python) + custom
@@ -158,7 +158,7 @@ cmd = odin run {file}
 | Space / PgDn | Page down                                         |
 | PgUp         | Page up                                           |
 | g / G        | Top / bottom                                      |
-| e            | Edit solution (`$EDITOR`)                         |
+| e            | Enter answers, or write code (`$EDITOR`)          |
 | r            | Run solution                                      |
 | 1 / 2        | Submit part 1 / part 2                            |
 | y            | Copy current tab to clipboard                     |

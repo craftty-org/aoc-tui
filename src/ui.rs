@@ -6,7 +6,7 @@ use ratatui::{
     widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Tabs, Wrap},
 };
 
-use crate::app::{App, Mode, Pane, Prompt, Tab, days_in, opens_text};
+use crate::app::{App, EDIT_CHOICES, Mode, Pane, Prompt, Tab, days_in, opens_text};
 use crate::calendar;
 use crate::logo;
 use crate::render;
@@ -82,7 +82,11 @@ pub fn ui(f: &mut Frame, app: &mut App) {
         Mode::Calendar => {
             draw_calendar(f, app, body);
         }
-        Mode::Splash(_) | Mode::Popup { .. } | Mode::Lang(_) | Mode::Prompt { .. } => {
+        Mode::Splash(_)
+        | Mode::Popup { .. }
+        | Mode::Lang(_)
+        | Mode::EditMenu(_)
+        | Mode::Prompt { .. } => {
             // modal – leave the body empty; the match below draws the overlay
         }
         Mode::Normal => {
@@ -95,7 +99,7 @@ pub fn ui(f: &mut Frame, app: &mut App) {
     }
 
     let hints = if app.view.is_some() {
-        "q back · ? help · y copy · B board · e edit · r run · 1/2 submit · p/i/o tabs"
+        "q back · ? help · y copy · B board · e answer/code · r run · 1/2 submit · p/i/o tabs"
     } else {
         "↑↓ move · ←→/Tab panes · Enter open · c calendar · B board · ? help · q quit"
     };
@@ -143,6 +147,32 @@ pub fn ui(f: &mut Frame, app: &mut App) {
                         " Language — Enter/1-9 choose, Esc cancel · edit {} ",
                         app.cfg.config_file().display()
                     )))
+                    .highlight_style(Style::new().add_modifier(Modifier::REVERSED))
+                    .highlight_symbol("▶ "),
+                r,
+                &mut st,
+            );
+        }
+        Mode::EditMenu(sel) => {
+            let a = f.area();
+            let w = 44.min(a.width);
+            let h = (EDIT_CHOICES.len() as u16 + 2).min(a.height);
+            let r = Rect::new(a.x + (a.width - w) / 2, a.y + (a.height - h) / 2, w, h);
+            let items: Vec<ListItem> = EDIT_CHOICES
+                .iter()
+                .enumerate()
+                .map(|(i, c)| ListItem::new(format!("{}. {c}", i + 1)))
+                .collect();
+            let mut st = ListState::default();
+            st.select(Some(*sel));
+            f.render_widget(Clear, r);
+            f.render_stateful_widget(
+                List::new(items)
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(" Enter/1-2 choose, Esc cancel "),
+                    )
                     .highlight_style(Style::new().add_modifier(Modifier::REVERSED))
                     .highlight_symbol("▶ "),
                 r,
