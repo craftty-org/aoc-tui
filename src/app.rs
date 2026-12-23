@@ -56,8 +56,12 @@ pub enum Mode {
     Prompt { kind: Prompt, buf: String },
     Popup { text: String, scroll: usize },
     Lang(usize),
+    EditMenu(usize),
     Calendar,
 }
+
+/// Entries of the `e` menu, in display order.
+pub const EDIT_CHOICES: [&str; 2] = ["Enter answers", "Write code"];
 
 pub struct View {
     pub year: i32,
@@ -132,7 +136,7 @@ TABS (day view)
   Tab / ← →      Cycle tabs
 
 ACTIONS
-  e              Edit solution in $EDITOR
+  e              Enter answers / write code
   r              Run solution
   1 / 2          Submit part 1 / part 2
   y              Copy current tab to clipboard
@@ -629,6 +633,21 @@ impl App {
             }
             return;
         }
+        if let Mode::EditMenu(i) = &mut self.mode {
+            match k.code {
+                KeyCode::Up | KeyCode::Char('k') => *i = i.saturating_sub(1),
+                KeyCode::Down | KeyCode::Char('j') => *i = (*i + 1).min(EDIT_CHOICES.len() - 1),
+                KeyCode::Esc | KeyCode::Char('q') => self.mode = Mode::Normal,
+                KeyCode::Enter => {
+                    let sel = *i;
+                    self.choose_edit(sel);
+                }
+                KeyCode::Char('1') => self.choose_edit(0),
+                KeyCode::Char('2') => self.choose_edit(1),
+                _ => {}
+            }
+            return;
+        }
         if let Mode::Prompt { kind, buf } = &mut self.mode {
             match k.code {
                 KeyCode::Char(c) => buf.push(c),
@@ -757,7 +776,7 @@ impl App {
             KeyCode::PageUp => self.scroll(-page),
             KeyCode::Home | KeyCode::Char('g') => self.scroll(i64::MIN / 2),
             KeyCode::End | KeyCode::Char('G') => self.scroll(i64::MAX / 2),
-            KeyCode::Char('e') => self.start_edit(),
+            KeyCode::Char('e') => self.mode = Mode::EditMenu(0),
             KeyCode::Char('y') => self.copy_tab(),
             KeyCode::Char('Y') => {
                 let text = self.share_text();
@@ -883,6 +902,34 @@ impl App {
         self.cfg.select(i);
         let l = self.cfg.cur();
         self.status = format!("Language set to {} (.{}) — saved", l.name, l.ext);
+    }
+
+    fn choose_edit(&mut self, i: usize) {
+        self.mode = Mode::Normal;
+        match i {
+            0 => self.enter_answer(),
+            _ => self.start_edit(),
+        }
+    }
+
+    /// Opens the submit prompt for the first part that has no star yet.
+    fn enter_answer(&mut self) {
+        let Some(v) = &self.view else { return };
+        let stars = self
+            .stars
+            .get(&v.year)
+            .and_then(|m| m.get(&v.day))
+            .copied()
+            .unwrap_or(0);
+        if stars >= 2 {
+            self.status = "Both parts of this day are already solved".into();
+            return;
+        }
+        self.start_submit(stars + 1);
+        // Manual entry starts empty, not prefilled from the last run.
+        if let Mode::Prompt { buf, .. } = &mut self.mode {
+            buf.clear();
+        }
     }
 
     fn start_edit(&mut self) {
