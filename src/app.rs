@@ -915,10 +915,17 @@ impl App {
     /// Opens the submit prompt for the first part that has no star yet.
     fn enter_answer(&mut self) {
         let Some(v) = &self.view else { return };
+        let (y, d) = (v.year, v.day);
+        if !self.session.is_empty() && !self.stars.contains_key(&y) {
+            // No-op while a request is in flight; retries one that failed.
+            self.fetch_stars(y);
+            self.status = "Stars are still loading — press e again in a moment".into();
+            return;
+        }
         let stars = self
             .stars
-            .get(&v.year)
-            .and_then(|m| m.get(&v.day))
+            .get(&y)
+            .and_then(|m| m.get(&d))
             .copied()
             .unwrap_or(0);
         if stars >= 2 {
